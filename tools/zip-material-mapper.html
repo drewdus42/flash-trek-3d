@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meridian • ZIP to GLB Material Mapper</title>
+<style>
+@font-face{font-family:Archivo;src:url(data:font/woff2;base64,FONT_DATA);font-weight:100 900}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;--edge:#243849;--ink:#e3f2fc;--muted:#90adc2;--blue:#76e2fa;--dark:#091320;--panel:#0c1927;--gold:#ffc07e;--green:#6ef2b4;--red:#ff8476;background:var(--dark);color:var(--ink);font:13.5px Archivo,system-ui,sans-serif;color-scheme:dark;height:100dvh;display:grid;grid-template-rows:60px 1fr;overflow:hidden}
+header,.row,.toolbar,.actions{display:flex;gap:8px;align-items:center}
+header{padding:0 18px;border-bottom:1px solid var(--edge);gap:12px;background:#08121e}
+header svg{color:var(--blue);width:28px;height:28px;flex:none}
+header strong{text-transform:uppercase;letter-spacing:1.6px;font-size:14px}
+header span{border-left:1px solid #395064;padding-left:12px;color:var(--muted);font-size:12px}
+.spacer{flex:1}
+button,select,input{font:inherit;color:inherit;background:#102131;border:1px solid #30495e;border-radius:5px;padding:7px 10px;min-width:0}
+button,select{cursor:pointer}
+button:hover,select:hover{background:#1b354b;border-color:#4b7494}
+button:disabled{opacity:.42;cursor:default}
+button.primary{background:var(--blue);color:#061a26;border-color:transparent;font-weight:700}
+button.primary:hover{background:#aef0ff}
+button.good{background:#163d34;border-color:#34a883;color:#9df7ce}
+button.good:hover{background:#1e5346}
+button[aria-pressed=true]{background:#173b50;border-color:var(--blue);color:var(--blue)}
+main{min-height:0;display:grid;grid-template-columns:270px 1fr 370px}
+aside,article{display:flex;flex-direction:column;min-height:0;background:var(--panel);overflow:hidden}
+aside{border-right:1px solid var(--edge)}
+article{border-left:1px solid var(--edge)}
+.pane-hdr{padding:11px 14px;border-bottom:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0a1522}
+.pane-hdr small,label small{display:block;font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:700}
+.scroll{overflow:auto;flex:1;padding:10px 12px;scrollbar-width:thin;scrollbar-color:#355068 transparent}
+.mesh-btn{display:flex;width:100%;text-align:left;justify-content:space-between;align-items:center;gap:6px;border:1px solid transparent;border-left:3px solid transparent;background:#0d1c2c;margin-bottom:5px;padding:8px 10px;border-radius:4px}
+.mesh-btn:hover{background:#132a40}
+.mesh-btn[aria-current=true]{background:#13354b;border-color:#2b6384;border-left-color:var(--blue)}
+.mesh-btn .mname{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mesh-btn .msub{font-size:10.5px;color:var(--muted);margin-top:2px}
+.badge{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;padding:2px 6px;border-radius:3px;flex:none}
+.badge.ok{background:#143c2e;color:var(--green)}
+.badge.warn{background:#3c2c12;color:var(--gold)}
+.badge.none{background:#3a1b1b;color:var(--red)}
+.stage-col{display:grid;grid-template-rows:auto 1fr auto;min-height:0;min-width:0;background:#050c15}
+.toolbar{padding:8px 12px;border-bottom:1px solid var(--edge);background:#0a1522;flex-wrap:wrap}
+.toolbar button,.toolbar select{font-size:11.5px;padding:5px 8px}
+#viewport{position:relative;overflow:hidden;background:radial-gradient(ellipse at center,#122940,#050b13 78%)}
+#viewport canvas{display:block;width:100%;height:100%;touch-action:none}
+#dropOverlay{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;background:radial-gradient(ellipse at center,#10263be8,#050c15f2);z-index:5}
+#dropBox{border:2px dashed #4a8cb5;border-radius:12px;padding:42px 36px;max-width:460px;background:#0b1a2ad8;transition:border-color .15s,background .15s}
+#dropBox.over{border-color:var(--blue);background:#12344de8}
+#dropBox h2{margin:0 0 8px;font-size:20px;letter-spacing:.6px}
+#dropBox p{margin:0 0 18px;color:var(--muted);line-height:1.5;font-size:13px}
+#statusBar{padding:7px 12px;border-top:1px solid var(--edge);background:#0a1522;font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#statusMsg{color:var(--blue)}
+.slot{margin-bottom:11px;padding:9px;background:#081422;border:1px solid #1f354a;border-radius:6px}
+.slot-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px}
+.slot-top label{font-weight:700;font-size:11.5px;letter-spacing:.7px;text-transform:uppercase;color:#cde4f5;display:flex;align-items:center;gap:6px}
+.slot-top .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.slot-body{display:flex;gap:8px;align-items:center}
+.slot-body select{flex:1;font-size:12px;padding:6px 8px}
+.slot-body img,.thumb img{display:block;object-fit:cover;background:#02060b;border:1px solid #2b455e;border-radius:4px}
+.slot-body img{width:42px;height:42px;flex:none;cursor:pointer}
+.slot-body img.empty{opacity:.25}
+.slot.active-slot{border-color:var(--blue);box-shadow:0 0 0 1px #76e2fa55}
+.slot-pick{font-size:10px;padding:2px 6px}
+.ctrl-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.ctrl{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted)}
+.ctrl input[type=range]{padding:0;accent-color:var(--blue)}
+.ctrl input[type=color]{padding:2px;height:28px;width:100%}
+.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:#d2e6f5;cursor:pointer}
+.chk input{width:15px;height:15px;accent-color:var(--blue);padding:0}
+.gallery{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.thumb{background:#081422;border:1px solid #20374c;border-radius:5px;padding:4px;cursor:pointer;text-align:left;transition:border-color .12s}
+.thumb:hover{border-color:var(--blue)}
+.thumb img{width:100%;aspect-ratio:1}
+.thumb span{display:block;font-size:9.5px;color:#b8d1e5;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thumb em{display:block;font-size:8.5px;color:var(--gold);font-style:normal;text-transform:uppercase;letter-spacing:.5px}
+.hint{font-size:11px;color:var(--muted);line-height:1.45;margin:6px 0}
+hr{border:none;border-top:1px solid var(--edge);margin:12px 0}
+.file-input{display:none}
+@media(max-width:1080px){main{grid-template-columns:210px 1fr 310px}}
+@media(max-width:820px){body{height:auto;overflow:auto}main{display:flex;flex-direction:column}#viewport{height:55vh}}
+</style>
+<script type="importmap">/*IMPORTS*/</script>
+</head>
+<body>
+<header>
+  <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><circle cx="20" cy="20" r="13"/><ellipse cx="20" cy="20" rx="21" ry="6" transform="rotate(-36 20 20)"/><circle cx="31" cy="7" r="2.4" fill="currentColor"/></svg>
+  <strong>ZIP → GLB Mapper</strong>
+  <span id="zipName">No archive loaded</span>
+  <div class="spacer"></div>
+  <input id="zipInput" class="file-input" type="file" accept=".zip">
+  <input id="presetInput" class="file-input" type="file" accept=".json">
+  <button id="openZipBtn">Open ZIP…</button>
+  <button id="autoAllBtn" disabled>Auto-Guess All</button>
+  <button id="savePresetBtn" disabled>Save JSON</button>
+  <button id="loadPresetBtn" disabled>Load JSON</button>
+  <select id="texLimit" title="Maximum texture resolution when exporting GLB">
+    <option value="1024">Export ≤1024px</option>
+    <option value="512">Export ≤512px</option>
+    <option value="2048">Export ≤2048px</option>
+    <option value="0">Original res</option>
+  </select>
+  <button id="exportBtn" class="primary" disabled>Export GLB</button>
+</header>
+<main>
+  <aside>
+    <div class="pane-hdr">
+      <div><small>Meshes / OBJ parts</small><b id="meshCount">0 parts</b></div>
+      <button id="isolateBtn" aria-pressed="false" disabled title="Show only the selected mesh">Isolate</button>
+    </div>
+    <div class="scroll" id="meshList"><p class="hint">Drop a model <b>.zip</b> to inspect its <code>.obj</code> parts and texture images.</p></div>
+    <div class="pane-hdr" style="border-top:1px solid var(--edge);border-bottom:0">
+      <div><small>Quick Transforms</small></div>
+    </div>
+    <div style="padding:8px 12px 12px;display:grid;gap:6px">
+      <div class="row">
+        <select id="upAxis" style="flex:1" disabled>
+          <option value="y">Y-Up (Standard)</option>
+          <option value="z">Z-Up (Blender/OBJ)</option>
+        </select>
+        <button id="rotYBtn" disabled title="Rotate model 90° around Y">↻ 90°</button>
+      </div>
+      <div class="row">
+        <button id="flipAllY" disabled>Flip all UV Y</button>
+        <button id="centerBtn" disabled>Reframe</button>
+      </div>
+    </div>
+  </aside>
+
+  <section class="stage-col">
+    <div class="toolbar">
+      <span style="font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:1px">Preview:</span>
+      <button id="wireBtn" aria-pressed="false" disabled>Wireframe</button>
+      <button id="gridBtn" aria-pressed="true">Grid</button>
+      <select id="lightPreset">
+        <option value="studio">Studio Lighting</option>
+        <option value="space">Space Key/Rim</option>
+        <option value="bright">High-Key Inspect</option>
+      </select>
+      <div class="spacer"></div>
+      <span class="hint" style="margin:0">Drag: Orbit · Wheel: Zoom · Right-drag: Pan · Click hull: Select part</span>
+    </div>
+    <div id="viewport">
+      <div id="dropOverlay">
+        <div id="dropBox">
+          <h2>Load a Ship Model ZIP</h2>
+          <p>Drop any <code>.zip</code> from <b>Need convert to glb</b> (or any OBJ + textures archive). Every texture is auto-matched—and you can manually pick which image goes on Base Color, Emissive, Normal, Roughness, or Metalness before exporting a game-ready <code>.glb</code>.</p>
+          <button class="primary" id="dropPickBtn">Choose ZIP File…</button>
+        </div>
+      </div>
+    </div>
+    <div id="statusBar">
+      <span id="statusMsg">Ready. Works 100% offline.</span>
+      <span id="statsMsg"></span>
+    </div>
+  </section>
+
+  <article>
+    <div class="pane-hdr">
+      <div><small>Selected Material</small><b id="selTitle">None</b></div>
+      <button id="applyAllBtn" disabled title="Copy these material maps & sliders to every mesh">Apply to All</button>
+    </div>
+    <div class="scroll" id="inspector">
+      <p class="hint">Select a mesh from the left list (or click it on the 3D ship) to assign textures.</p>
+      <div id="slotsWrap" hidden>
+        <div class="slot" data-slot="diffuse">
+          <div class="slot-top"><label><span class="dot" style="background:#76e2fa"></span>Base Color / Diffuse</label><button class="slot-pick" data-target="diffuse">Pick from gallery</button></div>
+          <div class="slot-body"><select data-map="diffuse"></select><img data-thumb="diffuse" class="empty" alt=""></div>
+        </div>
+        <div class="slot" data-slot="emissive">
+          <div class="slot-top"><label><span class="dot" style="background:#ffc07e"></span>Emissive / Windows / Glow</label><button class="slot-pick" data-target="emissive">Pick from gallery</button></div>
+          <div class="slot-body"><select data-map="emissive"></select><img data-thumb="emissive" class="empty" alt=""></div>
+        </div>
+        <div class="slot" data-slot="normal">
+          <div class="slot-top"><label><span class="dot" style="background:#a78bfa"></span>Normal / Bump</label><button class="slot-pick" data-target="normal">Pick from gallery</button></div>
+          <div class="slot-body"><select data-map="normal"></select><img data-thumb="normal" class="empty" alt=""></div>
+        </div>
+        <div class="slot" data-slot="roughness">
+          <div class="slot-top"><label><span class="dot" style="background:#94a3b8"></span>Roughness / Specular</label><button class="slot-pick" data-target="roughness">Pick from gallery</button></div>
+          <div class="slot-body"><select data-map="roughness"></select><img data-thumb="roughness" class="empty" alt=""></div>
+        </div>
+        <div class="slot" data-slot="metallic">
+          <div class="slot-top"><label><span class="dot" style="background:#cbd5e1"></span>Metalness</label><button class="slot-pick" data-target="metallic">Pick from gallery</button></div>
+          <div class="slot-body"><select data-map="metallic"></select><img data-thumb="metallic" class="empty" alt=""></div>
+        </div>
+
+        <div class="ctrl-grid">
+          <label class="ctrl">Base Tint<input type="color" id="baseColor" value="#ffffff"></label>
+          <label class="ctrl">Emissive Tint<input type="color" id="emissiveColor" value="#ffffff"></label>
+          <label class="ctrl">Metalness <span id="metalVal">0.25</span><input type="range" id="metalness" min="0" max="1" step="0.05" value="0.25"></label>
+          <label class="ctrl">Roughness <span id="roughVal">0.60</span><input type="range" id="roughness" min="0.05" max="1" step="0.05" value="0.60"></label>
+          <label class="ctrl">Emissive Strength <span id="emisVal">1.00</span><input type="range" id="emissiveIntensity" min="0" max="3" step="0.1" value="1.0"></label>
+          <label class="ctrl">Normal Scale <span id="normVal">1.00</span><input type="range" id="normalScale" min="0" max="2.5" step="0.1" value="1.0"></label>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px">
+          <label class="chk"><input type="checkbox" id="doubleSide" checked>Double-sided</label>
+          <label class="chk"><input type="checkbox" id="alphaCut">Alpha / Logo cutout</label>
+          <label class="chk"><input type="checkbox" id="flipY" checked>Flip Texture Y</label>
+          <label class="chk"><input type="checkbox" id="invertRough">Invert Spec → Rough</label>
+        </div>
+      </div>
+
+      <hr>
+      <div class="row" style="justify-content:space-between">
+        <small style="letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);font-weight:700">Textures in ZIP (<span id="texCount">0</span>)</small>
+        <span id="activeSlotHint" style="font-size:10.5px;color:var(--blue)">Click to assign → Base Color</span>
+      </div>
+      <div class="gallery" id="texGallery"></div>
+    </div>
+  </article>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+
+// ===========================================================================
+// Minimal Pure-JS ZIP Reader (Store + Deflate via native DecompressionStream)
+// ===========================================================================
+async function inflateRaw(bytes) {
+  const ds = new DecompressionStream('deflate-raw');
+  const writer = ds.writable.getWriter();
+  writer.write(bytes);
+  writer.close();
+  const ab = await new Response(ds.readable).arrayBuffer();
+  return new Uint8Array(ab);
+}
+
+async function parseZip(arrayBuffer) {
+  const u8 = new Uint8Array(arrayBuffer);
+  const dv = new DataView(arrayBuffer);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65558); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('Invalid ZIP file (missing end-of-central-directory).');
+  const count = dv.getUint16(eocd + 10, true);
+  let ptr = dv.getUint32(eocd + 16, true);
+  const td = new TextDecoder('utf-8');
+  const entries = [];
+  for (let i = 0; i < count; i++) {
+    if (dv.getUint32(ptr, true) !== 0x02014b50) break;
+    const method = dv.getUint16(ptr + 10, true);
+    const compSize = dv.getUint32(ptr + 20, true);
+    const nameLen = dv.getUint16(ptr + 28, true);
+    const extraLen = dv.getUint16(ptr + 30, true);
+    const commentLen = dv.getUint16(ptr + 32, true);
+    const localOff = dv.getUint32(ptr + 42, true);
+    const name = td.decode(u8.subarray(ptr + 46, ptr + 46 + nameLen));
+    ptr += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith('/')) continue;
+    const lNameLen = dv.getUint16(localOff + 26, true);
+    const lExtraLen = dv.getUint16(localOff + 28, true);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const raw = u8.subarray(dataStart, dataStart + compSize);
+    let data;
+    if (method === 0) data = raw.slice();
+    else if (method === 8) data = await inflateRaw(raw);
+    else continue;
+    entries.push({ name: name.split('/').pop(), fullName: name, data });
+  }
+  return entries;
+}
+
+// ===========================================================================
+// Lightweight Multi-Group OBJ Parser (positions, normals, UVs, triangulated)
+// ===========================================================================
+function parseObj(text, fallbackName) {
+  const pos = [], uvs = [], nrm = [];
+  const outPos = [], outUv = [], outNrm = [];
+  const lines = text.split(/\r?\n/);
+  let matName = '';
+  let hasUv = false, hasNrm = false;
+  for (let li = 0; li < lines.length; li++) {
+    const line = lines[li].trim();
+    if (!line || line[0] === '#') continue;
+    const parts = line.split(/\s+/);
+    const op = parts[0];
+    if (op === 'v') {
+      pos.push(+parts[1], +parts[2], +parts[3]);
+    } else if (op === 'vt') {
+      uvs.push(+parts[1], +parts[2]);
+    } else if (op === 'vn') {
+      nrm.push(+parts[1], +parts[2], +parts[3]);
+    } else if (op === 'usemtl' && !matName) {
+      matName = parts.slice(1).join(' ');
+    } else if (op === 'f' && parts.length >= 4) {
+      const verts = [];
+      for (let i = 1; i < parts.length; i++) {
+        const s = parts[i].split('/');
+        let vi = parseInt(s[0], 10);
+        vi = vi < 0 ? pos.length / 3 + vi : vi - 1;
+        let ti = s[1] ? parseInt(s[1], 10) : NaN;
+        if (!Number.isNaN(ti)) ti = ti < 0 ? uvs.length / 2 + ti : ti - 1;
+        let ni = s[2] ? parseInt(s[2], 10) : NaN;
+        if (!Number.isNaN(ni)) ni = ni < 0 ? nrm.length / 3 + ni : ni - 1;
+        verts.push([vi, ti, ni]);
+      }
+      for (let i = 1; i + 1 < verts.length; i++) {
+        const tri = [verts[0], verts[i], verts[i + 1]];
+        for (const [vi, ti, ni] of tri) {
+          outPos.push(pos[vi * 3] || 0, pos[vi * 3 + 1] || 0, pos[vi * 3 + 2] || 0);
+          if (!Number.isNaN(ti) && ti >= 0) {
+            hasUv = true;
+            outUv.push(uvs[ti * 2] || 0, uvs[ti * 2 + 1] || 0);
+          } else outUv.push(0, 0);
+          if (!Number.isNaN(ni) && ni >= 0) {
+            hasNrm = true;
+            outNrm.push(nrm[ni * 3] || 0, nrm[ni * 3 + 1] || 0, nrm[ni * 3 + 2] || 0);
+          } else outNrm.push(0, 1, 0);
+        }
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(outPos, 3));
+  if (hasUv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(outUv, 2));
+  if (hasNrm) geo.setAttribute('normal', new THREE.Float32BufferAttribute(outNrm, 3));
+  else geo.computeVertexNormals();
+  return { name: fallbackName, matName, geometry: geo, tris: outPos.length / 9, hasUv };
+}
+
+// ===========================================================================
+// Texture Auto-Classification for Weird Ship Naming Schemes
+// ===========================================================================
+function classifyTexture(filename) {
+  const lower = filename.toLowerCase();
+  const base = lower.replace(/\.[^.]+$/, '');
+  if (/(\bnm\b|nm$|_norm|normalmap|_normal|bump|_nrm|\bn$)/.test(base)) return 'normal';
+  if (/(ci$|ic$|cic$|illum|emissive|glow|_emit|_lights)/.test(base)) return 'emissive';
+  if (/(sp$|_spec|specular|roughness|_rough|rough@)/.test(base)) {
+    if (/(channels=g|metal)/.test(lower)) return 'metallic';
+    return 'roughness';
+  }
+  if (/(metalness|_metal\b)/.test(base)) return 'metallic';
+  if (/(alpha|opacity|_opac)/.test(base)) return 'alpha';
+  if (/(diff|diffuse|albedo|basecolor|_col\b|color|logo|registry)/.test(base)) return 'diffuse';
+  return 'diffuse';
+}
+
+function textureStem(filename) {
+  let b = filename.replace(/\.[^.]+$/, '');
+  b = b.replace(/(_?(diff|diffuse|albedo|norm|normal|normalmap|spec|specular|illum\d*|emissive|glow|metalness|metal|roughness|rough).*)$/i, '');
+  b = b.replace(/(ci|ic|cic|nm|sp)$/i, '');
+  b = b.replace(/@channels=[rgba]$/i, '');
+  b = b.replace(/[_\-\s]+$/, '');
+  return b.toLowerCase();
+}
+
+// ===========================================================================
+// Pure-JS Binary GLB 2.0 Exporter (zero external deps, embeds PBR textures!)
+// ===========================================================================
+async function encodeImageBytes(texObj, maxRes, flipY, invertToRough) {
+  if (!texObj || !texObj.img) return null;
+  const src = texObj.img;
+  const w0 = src.naturalWidth || src.width, h0 = src.naturalHeight || src.height;
+  const scale = maxRes > 0 && Math.max(w0, h0) > maxRes ? maxRes / Math.max(w0, h0) : 1;
+  const w = Math.max(1, Math.round(w0 * scale)), h = Math.max(1, Math.round(h0 * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  if (flipY) {
+    ctx.translate(0, h);
+    ctx.scale(1, -1);
+  }
+  ctx.drawImage(src, 0, 0, w, h);
+  if (invertToRough) {
+    const im = ctx.getImageData(0, 0, w, h);
+    const d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = d[i + 1] = d[i + 2] = 255 - d[i];
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.putImageData(im, 0, 0);
+  }
+  const hasAlpha = texObj.hasAlpha;
+  const mime = hasAlpha ? 'image/png' : 'image/jpeg';
+  const blob = await new Promise(res => canvas.toBlob(res, mime, 0.9));
+  return { bytes: new Uint8Array(await blob.arrayBuffer()), mime };
+}
+
+function hexToRgbLin(hex) {
+  const c = new THREE.Color(hex);
+  return [c.r, c.g, c.b];
+}
+
+async function exportGLB(meshEntries, rootTransform, maxRes) {
+  const buffers = [];
+  const bufferViews = [];
+  const accessors = [];
+  const images = [];
+  const textures = [];
+  const materials = [];
+  const meshes = [];
+  const nodes = [];
+  const imgCache = new Map();
+  let byteOffset = 0;
+
+  function pushBytes(u8, target) {
+    const pad = (4 - (u8.byteLength % 4)) % 4;
+    const padded = new Uint8Array(u8.byteLength + pad);
+    padded.set(u8);
+    const bv = { buffer: 0, byteOffset, byteLength: u8.byteLength };
+    if (target) bv.target = target;
+    bufferViews.push(bv);
+    buffers.push(padded);
+    byteOffset += padded.byteLength;
+    return bufferViews.length - 1;
+  }
+
+  async function addTexture(texName, flipY, invertToRough) {
+    if (!texName || !state.textures.has(texName)) return -1;
+    const key = `${texName}|${flipY ? 1 : 0}|${invertToRough ? 1 : 0}`;
+    if (imgCache.has(key)) return imgCache.get(key);
+    const enc = await encodeImageBytes(state.textures.get(texName), maxRes, flipY, invertToRough);
+    if (!enc) return -1;
+    const bv = pushBytes(enc.bytes);
+    const imgIdx = images.length;
+    images.push({ bufferView: bv, mimeType: enc.mime });
+    const texIdx = textures.length;
+    textures.push({ source: imgIdx, sampler: 0 });
+    imgCache.set(key, texIdx);
+    return texIdx;
+  }
+
+  // Build world-baked vertex data so up-axis & rotation match the preview
+  const mat3 = new THREE.Matrix3().getNormalMatrix(rootTransform);
+  for (let i = 0; i < meshEntries.length; i++) {
+    const entry = meshEntries[i];
+    const cfg = entry.cfg;
+    const geo = entry.mesh.geometry;
+    const pAttr = geo.attributes.position;
+    const nAttr = geo.attributes.normal;
+    const uAttr = geo.attributes.uv;
+    const count = pAttr.count;
+    if (!count) continue;
+
+    const posOut = new Float32Array(count * 3);
+    const nrmOut = new Float32Array(count * 3);
+    const v = new THREE.Vector3();
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+    for (let j = 0; j < count; j++) {
+      v.fromBufferAttribute(pAttr, j).applyMatrix4(rootTransform);
+      posOut[j * 3] = v.x; posOut[j * 3 + 1] = v.y; posOut[j * 3 + 2] = v.z;
+      if (v.x < minX) minX = v.x; if (v.y < minY) minY = v.y; if (v.z < minZ) minZ = v.z;
+      if (v.x > maxX) maxX = v.x; if (v.y > maxY) maxY = v.y; if (v.z > maxZ) maxZ = v.z;
+      if (nAttr) {
+        v.fromBufferAttribute(nAttr, j).applyMatrix3(mat3).normalize();
+        nrmOut[j * 3] = v.x; nrmOut[j * 3 + 1] = v.y; nrmOut[j * 3 + 2] = v.z;
+      } else { nrmOut[j * 3 + 1] = 1; }
+    }
+
+    const posBV = pushBytes(new Uint8Array(posOut.buffer), 34962);
+    const posAcc = accessors.length;
+    accessors.push({ bufferView: posBV, componentType: 5126, count, type: 'VEC3', min: [minX, minY, minZ], max: [maxX, maxY, maxZ] });
+
+    const nrmBV = pushBytes(new Uint8Array(nrmOut.buffer), 34962);
+    const nrmAcc = accessors.length;
+    accessors.push({ bufferView: nrmBV, componentType: 5126, count, type: 'VEC3' });
+
+    const attrs = { POSITION: posAcc, NORMAL: nrmAcc };
+    if (uAttr) {
+      // glTF UV origin is top-left; our canvas encoding handles flipY directly when baking images,
+      // so we pass 1-v flip only when not already flipped during image bake.
+      const uvOut = new Float32Array(count * 2);
+      for (let j = 0; j < count; j++) {
+        uvOut[j * 2] = uAttr.getX(j);
+        uvOut[j * 2 + 1] = 1 - uAttr.getY(j);
+      }
+      const uvBV = pushBytes(new Uint8Array(uvOut.buffer), 34962);
+      const uvAcc = accessors.length;
+      accessors.push({ bufferView: uvBV, componentType: 5126, count, type: 'VEC2' });
+      attrs.TEXCOORD_0 = uvAcc;
+    }
+
+    // GLB texture baking matches the live Three.js preview exactly:
+    // Preview uses v'=v with flipY=cfg.flipY, which equals glTF v'=1-v with canvas flip=!cfg.flipY.
+    const bakeFlip = !cfg.flipY;
+    const diffIdx = await addTexture(cfg.diffuse, bakeFlip, false);
+    const emisIdx = await addTexture(cfg.emissive, bakeFlip, false);
+    const normIdx = await addTexture(cfg.normal, bakeFlip, false);
+    const roughIdx = await addTexture(cfg.roughness, bakeFlip, cfg.invertRough);
+
+    const pbr = {
+      baseColorFactor: [...hexToRgbLin(cfg.baseColor), 1],
+      metallicFactor: cfg.metalness,
+      roughnessFactor: cfg.roughnessVal
+    };
+    if (diffIdx >= 0) pbr.baseColorTexture = { index: diffIdx };
+    if (roughIdx >= 0) pbr.metallicRoughnessTexture = { index: roughIdx };
+
+    const matDef = {
+      name: entry.name.replace(/\.obj$/i, ''),
+      pbrMetallicRoughness: pbr,
+      doubleSided: !!cfg.doubleSide
+    };
+    if (cfg.alphaCut) matDef.alphaMode = 'MASK', matDef.alphaCutoff = 0.45;
+    if (emisIdx >= 0) {
+      matDef.emissiveTexture = { index: emisIdx };
+      matDef.emissiveFactor = hexToRgbLin(cfg.emissiveColor).map(x => Math.min(1, x * Math.max(0.2, cfg.emissiveIntensity)));
+    }
+    if (normIdx >= 0) {
+      matDef.normalTexture = { index: normIdx, scale: cfg.normalScale };
+    }
+    const matIdx = materials.length;
+    materials.push(matDef);
+
+    const meshIdx = meshes.length;
+    meshes.push({ name: entry.name, primitives: [{ attributes: attrs, material: matIdx }] });
+    nodes.push({ name: entry.name, mesh: meshIdx });
+  }
+
+  const bin = new Uint8Array(byteOffset);
+  let off = 0;
+  for (const chunk of buffers) { bin.set(chunk, off); off += chunk.byteLength; }
+
+  const gltf = {
+    asset: { version: '2.0', generator: 'Meridian ZIP-to-GLB Material Mapper' },
+    scene: 0,
+    scenes: [{ nodes: nodes.map((_, i) => i) }],
+    nodes, meshes, materials, accessors, bufferViews,
+    buffers: [{ byteLength: bin.byteLength }]
+  };
+  if (images.length) {
+    gltf.images = images;
+    gltf.textures = textures;
+    gltf.samplers = [{ magFilter: 9729, minFilter: 9987, wrapS: 10497, wrapT: 10497 }];
+  }
+
+  const jsonBytes = new TextEncoder().encode(JSON.stringify(gltf));
+  const jsonPad = (4 - (jsonBytes.byteLength % 4)) % 4;
+  const jsonLen = jsonBytes.byteLength + jsonPad;
+  const totalLen = 12 + 8 + jsonLen + 8 + bin.byteLength;
+  const out = new ArrayBuffer(totalLen);
+  const view = new DataView(out);
+  const outU8 = new Uint8Array(out);
+  view.setUint32(0, 0x46546C67, true); // glTF
+  view.setUint32(4, 2, true);
+  view.setUint32(8, totalLen, true);
+  view.setUint32(12, jsonLen, true);
+  view.setUint32(16, 0x4E4F534A, true); // JSON
+  outU8.set(jsonBytes, 20);
+  for (let i = 0; i < jsonPad; i++) outU8[20 + jsonBytes.byteLength + i] = 0x20;
+  const binOff = 20 + jsonLen;
+  view.setUint32(binOff, bin.byteLength, true);
+  view.setUint32(binOff + 4, 0x004E4942, true); // BIN\0
+  outU8.set(bin, binOff + 8);
+  return new Blob([out], { type: 'model/gltf-binary' });
+}
+
+// ===========================================================================
+// Interactive Three.js Preview + State
+// ===========================================================================
+const $ = s => document.querySelector(s);
+const viewport = $('#viewport');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+viewport.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 5000);
+const grid = new THREE.GridHelper(20, 20, 0x2c6688, 0x152c40);
+scene.add(grid);
+
+const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.6);
+keyLight.position.set(8, 10, 9);
+const fillLight = new THREE.DirectionalLight(0xaed8ff, 1.3);
+fillLight.position.set(-8, 4, -4);
+const rimLight = new THREE.DirectionalLight(0x66a3ff, 1.4);
+rimLight.position.set(-2, -4, -10);
+const hemi = new THREE.HemisphereLight(0xd0e4ff, 0x2f2840, 0.9);
+scene.add(keyLight, fillLight, rimLight, hemi);
+
+const modelRoot = new THREE.Group();
+scene.add(modelRoot);
+
+const state = {
+  zipName: '',
+  meshes: [],       // [{ name, matName, mesh, tris, hasUv, cfg, autoMatched }]
+  textures: new Map(), // filename -> { url, img, tex, role, stem, hasAlpha }
+  selected: -1,
+  activeSlot: 'diffuse',
+  isolate: false,
+  wire: false,
+  rotY: 0,
+  upAxis: 'y',
+  orbit: { yaw: 0.7, pitch: 0.42, dist: 5, tx: 0, ty: 0, tz: 0 },
+  radius: 1
+};
+
+function updateCamera() {
+  const o = state.orbit;
+  const x = o.tx + o.dist * Math.cos(o.pitch) * Math.sin(o.yaw);
+  const y = o.ty + o.dist * Math.sin(o.pitch);
+  const z = o.tz + o.dist * Math.cos(o.pitch) * Math.cos(o.yaw);
+  camera.position.set(x, y, z);
+  camera.lookAt(o.tx, o.ty, o.tz);
+}
+
+function resize() {
+  const w = viewport.clientWidth || 1, h = viewport.clientHeight || 1;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+function animate() {
+  requestAnimationFrame(animate);
+  renderer.render(scene, camera);
+}
+animate();
+
+// Orbit / Pan / Zoom / Click-to-Pick
+let drag = null, moved = 0;
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+renderer.domElement.addEventListener('pointerdown', e => {
+  drag = { id: e.pointerId, btn: e.button, x: e.clientX, y: e.clientY };
+  moved = 0;
+  renderer.domElement.setPointerCapture(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  moved += Math.hypot(dx, dy);
+  if (drag.btn === 2 || e.shiftKey) {
+    const pan = state.orbit.dist * 0.0018;
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0);
+    const up = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1);
+    state.orbit.tx -= right.x * dx * pan - up.x * dy * pan;
+    state.orbit.ty -= right.y * dx * pan - up.y * dy * pan;
+    state.orbit.tz -= right.z * dx * pan - up.z * dy * pan;
+  } else {
+    state.orbit.yaw -= dx * 0.008;
+    state.orbit.pitch = Math.max(-1.45, Math.min(1.45, state.orbit.pitch + dy * 0.008));
+  }
+  updateCamera();
+});
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  if (moved < 5 && state.meshes.length && drag.btn === 0) {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    ndc.y = -((e.clientY - r.top) / r.height) * 2 + 1;
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObjects(state.meshes.filter(m => m.mesh.visible).map(m => m.mesh), false);
+    if (hits.length) {
+      const idx = state.meshes.findIndex(m => m.mesh === hits[0].object);
+      if (idx >= 0) selectMesh(idx);
+    }
+  }
+  drag = null;
+});
+renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+renderer.domElement.addEventListener('wheel', e => {
+  e.preventDefault();
+  state.orbit.dist = Math.max(0.2, Math.min(state.radius * 18, state.orbit.dist * Math.exp(e.deltaY * 0.0012)));
+  updateCamera();
+}, { passive: false });
+
+function status(msg) { $('#statusMsg').textContent = msg; }
+
+function applyTransform() {
+  modelRoot.rotation.set(state.upAxis === 'z' ? -Math.PI / 2 : 0, state.rotY, 0);
+  modelRoot.position.set(0, 0, 0);
+  modelRoot.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(modelRoot);
+  if (box.isEmpty()) return;
+  const center = box.getCenter(new THREE.Vector3());
+  modelRoot.position.sub(center);
+  modelRoot.updateMatrixWorld(true);
+  const size = box.getSize(new THREE.Vector3());
+  const maxDim = Math.max(size.x, size.y, size.z, 0.1);
+  state.radius = maxDim;
+  grid.scale.setScalar(Math.max(0.2, maxDim / 6));
+  grid.position.y = -size.y * 0.52;
+}
+
+function reframe() {
+  applyTransform();
+  state.orbit.tx = state.orbit.ty = state.orbit.tz = 0;
+  state.orbit.dist = state.radius * 1.9;
+  camera.near = Math.max(0.01, state.radius * 0.01);
+  camera.far = Math.max(200, state.radius * 40);
+  camera.updateProjectionMatrix();
+  updateCamera();
+}
+
+function makeDefaultCfg() {
+  return {
+    diffuse: '', emissive: '', normal: '', roughness: '', metallic: '',
+    baseColor: '#ffffff', emissiveColor: '#ffffff',
+    metalness: 0.25, roughnessVal: 0.6, emissiveIntensity: 1.0, normalScale: 1.0,
+    doubleSide: true, alphaCut: false, flipY: true, invertRough: false
+  };
+}
+
+function applyMaterial(entry) {
+  const c = entry.cfg;
+  const getTex = name => {
+    if (!name || !state.textures.has(name)) return null;
+    const t = state.textures.get(name).tex;
+    t.flipY = !!c.flipY;
+    t.needsUpdate = true;
+    return t;
+  };
+  const mat = entry.mesh.material;
+  mat.map = getTex(c.diffuse);
+  mat.color.set(c.diffuse ? c.baseColor : (c.baseColor === '#ffffff' ? '#6d8299' : c.baseColor));
+  mat.emissiveMap = getTex(c.emissive);
+  mat.emissive.set(mat.emissiveMap ? c.emissiveColor : '#000000');
+  mat.emissiveIntensity = mat.emissiveMap ? c.emissiveIntensity : 0;
+  mat.normalMap = getTex(c.normal);
+  mat.normalScale.set(c.normalScale, c.normalScale);
+  mat.roughnessMap = getTex(c.roughness);
+  mat.metalnessMap = getTex(c.metallic);
+  mat.metalness = c.metalness;
+  mat.roughness = c.roughnessVal;
+  mat.side = c.doubleSide ? THREE.DoubleSide : THREE.FrontSide;
+  mat.alphaTest = c.alphaCut ? 0.45 : 0;
+  mat.transparent = !!c.alphaCut;
+  mat.wireframe = state.wire;
+  mat.needsUpdate = true;
+}
+
+function autoGuessMesh(entry, idx, total) {
+  const all = [...state.textures.keys()];
+  const cfg = makeDefaultCfg();
+  if (!all.length) return { cfg, autoMatched: false };
+
+  const groups = new Map();
+  for (const name of all) {
+    const t = state.textures.get(name);
+    const stem = t.stem || 'default';
+    if (!groups.has(stem)) groups.set(stem, {});
+    const g = groups.get(stem);
+    if (t.role === 'diffuse' && !g.diffuse) g.diffuse = name;
+    else if (t.role === 'emissive' && !g.emissive) g.emissive = name;
+    else if (t.role === 'normal' && !g.normal) g.normal = name;
+    else if (t.role === 'roughness' && !g.roughness) g.roughness = name;
+    else if (t.role === 'metallic' && !g.metallic) g.metallic = name;
+  }
+
+  const keys = [...groups.keys()];
+  const lower = (entry.name + ' ' + entry.matName).toLowerCase();
+  let chosenKey = '';
+  // Try keyword match (e.g., primary / secondary / tertiary / payload / logo / registry)
+  for (const k of keys) {
+    if (k && k.length > 2 && lower.includes(k)) { chosenKey = k; break; }
+  }
+  if (!chosenKey) {
+    if (lower.includes('logo') || lower.includes('registry')) chosenKey = keys.find(k => /logo|reg/.test(k)) || '';
+    else if (keys.length === 1) chosenKey = keys[0];
+    else {
+      // Match numeric group (e.g. model_0 -> 1, model_1 -> 2, Borg_1/2/3)
+      const numMatch = entry.name.match(/(\d+)/);
+      const n = numMatch ? parseInt(numMatch[1], 10) : idx;
+      const byNum = keys.find(k => k.endsWith(String(n + 1)) || k === String(n + 1));
+      chosenKey = byNum || keys[Math.min(idx, keys.length - 1)];
+    }
+  }
+  const g = groups.get(chosenKey) || {};
+  for (const slot of ['diffuse', 'emissive', 'normal', 'roughness', 'metallic']) {
+    if (g[slot]) cfg[slot] = g[slot];
+  }
+  if (/(logo|registry)/i.test(cfg.diffuse)) cfg.alphaCut = true;
+  if (cfg.emissive) cfg.emissiveIntensity = 0.9;
+  return { cfg, autoMatched: !!(cfg.diffuse || cfg.emissive || cfg.normal) };
+}
+
+function renderMeshList() {
+  const wrap = $('#meshList');
+  $('#meshCount').textContent = state.meshes.length + ' part' + (state.meshes.length === 1 ? '' : 's');
+  if (!state.meshes.length) {
+    wrap.innerHTML = '<p class="hint">No <code>.obj</code> files found inside this ZIP.</p>';
+    return;
+  }
+  wrap.innerHTML = state.meshes.map((m, i) => {
+    const hasDiff = !!m.cfg.diffuse;
+    const badge = hasDiff ? (m.autoMatched ? '<span class="badge ok">Mapped</span>' : '<span class="badge ok">Set</span>')
+      : (m.cfg.emissive || m.cfg.normal) ? '<span class="badge warn">Partial</span>'
+      : '<span class="badge none">No tex</span>';
+    return `<button class="mesh-btn" data-mi="${i}" aria-current="${i === state.selected}">
+      <div style="min-width:0">
+        <div class="mname">${m.name}</div>
+        <div class="msub">${m.tris.toLocaleString()} tris${m.hasUv ? '' : ' · no UV'}</div>
+      </div>${badge}</button>`;
+  }).join('');
+  wrap.querySelectorAll('[data-mi]').forEach(btn => {
+    btn.onclick = () => selectMesh(Number(btn.dataset.mi));
+  });
+}
+
+function renderGallery() {
+  const gal = $('#texGallery');
+  $('#texCount').textContent = state.textures.size;
+  gal.innerHTML = [...state.textures.entries()].map(([name, t]) =>
+    `<button class="thumb" data-tn="${name.replace(/"/g, '&quot;')}" title="${name}">
+      <img src="${t.url}" alt="">
+      <span>${name}</span>
+      <em>${t.role}</em>
+    </button>`
+  ).join('');
+  gal.querySelectorAll('[data-tn]').forEach(btn => {
+    btn.onclick = () => {
+      if (state.selected < 0) return;
+      const entry = state.meshes[state.selected];
+      entry.cfg[state.activeSlot] = btn.dataset.tn;
+      entry.autoMatched = false;
+      if (state.activeSlot === 'diffuse' && /(logo|registry)/i.test(btn.dataset.tn)) entry.cfg.alphaCut = true;
+      applyMaterial(entry);
+      renderInspector();
+      renderMeshList();
+      status(`Assigned ${btn.dataset.tn} → ${state.activeSlot} on ${entry.name}`);
+    };
+  });
+}
+
+function renderInspector() {
+  const has = state.selected >= 0 && state.meshes[state.selected];
+  $('#slotsWrap').hidden = !has;
+  $('#applyAllBtn').disabled = !has;
+  if (!has) { $('#selTitle').textContent = 'None'; return; }
+  const entry = state.meshes[state.selected];
+  const c = entry.cfg;
+  $('#selTitle').textContent = entry.name;
+  const opts = '<option value="">(None)</option>' + [...state.textures.keys()].map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+  for (const slot of ['diffuse', 'emissive', 'normal', 'roughness', 'metallic']) {
+    const sel = document.querySelector(`[data-map="${slot}"]`);
+    const img = document.querySelector(`[data-thumb="${slot}"]`);
+    sel.innerHTML = opts;
+    sel.value = c[slot] || '';
+    const t = c[slot] ? state.textures.get(c[slot]) : null;
+    if (t) { img.src = t.url; img.classList.remove('empty'); }
+    else { img.removeAttribute('src'); img.classList.add('empty'); }
+    document.querySelector(`.slot[data-slot="${slot}"]`).classList.toggle('active-slot', state.activeSlot === slot);
+  }
+  const labels = { diffuse: 'Base Color', emissive: 'Emissive', normal: 'Normal', roughness: 'Roughness/Spec', metallic: 'Metalness' };
+  $('#activeSlotHint').textContent = 'Click to assign → ' + labels[state.activeSlot];
+  $('#baseColor').value = c.baseColor;
+  $('#emissiveColor').value = c.emissiveColor;
+  $('#metalness').value = c.metalness; $('#metalVal').textContent = c.metalness.toFixed(2);
+  $('#roughness').value = c.roughnessVal; $('#roughVal').textContent = c.roughnessVal.toFixed(2);
+  $('#emissiveIntensity').value = c.emissiveIntensity; $('#emisVal').textContent = c.emissiveIntensity.toFixed(2);
+  $('#normalScale').value = c.normalScale; $('#normVal').textContent = c.normalScale.toFixed(2);
+  $('#doubleSide').checked = c.doubleSide;
+  $('#alphaCut').checked = c.alphaCut;
+  $('#flipY').checked = c.flipY;
+  $('#invertRough').checked = c.invertRough;
+}
+
+function selectMesh(idx) {
+  state.selected = idx;
+  state.meshes.forEach((m, i) => { m.mesh.visible = !state.isolate || i === idx; });
+  renderMeshList();
+  renderInspector();
+}
+
+function setActiveSlot(slot) {
+  state.activeSlot = slot;
+  renderInspector();
+}
+
+function clearScene() {
+  for (const m of state.meshes) {
+    m.mesh.geometry.dispose();
+    m.mesh.material.dispose();
+    modelRoot.remove(m.mesh);
+  }
+  for (const t of state.textures.values()) {
+    URL.revokeObjectURL(t.url);
+    t.tex.dispose();
+  }
+  state.meshes = [];
+  state.textures.clear();
+  state.selected = -1;
+}
+
+async function detectAlpha(img) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, 64, 64);
+    const d = ctx.getImageData(0, 0, 64, 64).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] < 245) return true;
+  } catch {}
+  return false;
+}
+
+async function loadZipFile(file) {
+  status(`Opening ${file.name}…`);
+  try {
+    clearScene();
+    const buf = await file.arrayBuffer();
+    const entries = await parseZip(buf);
+    const objs = entries.filter(e => /\.obj$/i.test(e.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const imgs = entries.filter(e => /\.(png|jpe?g|webp|bmp)$/i.test(e.name)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+    for (const im of imgs) {
+      const ext = im.name.split('.').pop().toLowerCase();
+      const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : ext === 'webp' ? 'image/webp' : ext === 'bmp' ? 'image/bmp' : 'image/png';
+      const blob = new Blob([im.data], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const tex = new THREE.Texture(img);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      state.textures.set(im.name, { url, img, tex, role: classifyTexture(im.name), stem: textureStem(im.name), hasAlpha: await detectAlpha(img) });
+    }
+
+    const td = new TextDecoder('utf-8');
+    let totalTris = 0;
+    for (const obj of objs) {
+      const parsed = parseObj(td.decode(obj.data), obj.name);
+      totalTris += parsed.tris;
+      const mat = new THREE.MeshStandardMaterial({ color: 0x6d8299, metalness: 0.25, roughness: 0.6, side: THREE.DoubleSide });
+      const mesh = new THREE.Mesh(parsed.geometry, mat);
+      modelRoot.add(mesh);
+      state.meshes.push({ name: obj.name, matName: parsed.matName, mesh, tris: parsed.tris, hasUv: parsed.hasUv, cfg: makeDefaultCfg(), autoMatched: false });
+    }
+
+    state.zipName = file.name;
+    state.rotY = 0;
+    state.upAxis = /(sol|typhoon|protostar|theurgy|waldeinsamkeit)/i.test(file.name) ? 'y' : 'z';
+    $('#upAxis').value = state.upAxis;
+    $('#zipName').textContent = file.name;
+    $('#dropOverlay').hidden = true;
+    for (const id of ['autoAllBtn', 'savePresetBtn', 'loadPresetBtn', 'exportBtn', 'isolateBtn', 'upAxis', 'rotYBtn', 'flipAllY', 'centerBtn', 'wireBtn']) {
+      $('#' + id).disabled = !state.meshes.length;
+    }
+
+    state.meshes.forEach((m, i) => {
+      const g = autoGuessMesh(m, i, state.meshes.length);
+      m.cfg = g.cfg; m.autoMatched = g.autoMatched;
+      applyMaterial(m);
+    });
+    renderGallery();
+    if (state.meshes.length) selectMesh(0);
+    else renderMeshList();
+    reframe();
+    $('#statsMsg').textContent = `${objs.length} OBJ · ${imgs.length} textures · ${Math.round(totalTris).toLocaleString()} tris`;
+    status(imgs.length ? `Loaded ${file.name} — review auto-mapped materials and click Export GLB.` : `Loaded ${file.name} — no image textures inside this ZIP (geometry only).`);
+  } catch (err) {
+    console.error(err);
+    status('Error: ' + err.message);
+  }
+}
+
+// ===========================================================================
+// UI Events
+// ===========================================================================
+$('#openZipBtn').onclick = () => $('#zipInput').click();
+$('#dropPickBtn').onclick = () => $('#zipInput').click();
+$('#zipInput').onchange = e => { if (e.target.files[0]) loadZipFile(e.target.files[0]); e.target.value = ''; };
+
+const dropBox = $('#dropBox');
+document.addEventListener('dragover', e => { e.preventDefault(); dropBox.classList.add('over'); });
+document.addEventListener('dragleave', () => dropBox.classList.remove('over'));
+document.addEventListener('drop', e => {
+  e.preventDefault(); dropBox.classList.remove('over');
+  const f = e.dataTransfer?.files?.[0];
+  if (f && /\.zip$/i.test(f.name)) loadZipFile(f);
+});
+
+document.querySelectorAll('.slot-pick').forEach(btn => { btn.onclick = () => setActiveSlot(btn.dataset.target); });
+document.querySelectorAll('[data-map]').forEach(sel => {
+  sel.onchange = () => {
+    if (state.selected < 0) return;
+    const entry = state.meshes[state.selected];
+    entry.cfg[sel.dataset.map] = sel.value;
+    entry.autoMatched = false;
+    if (sel.dataset.map === 'diffuse' && /(logo|registry)/i.test(sel.value)) entry.cfg.alphaCut = true;
+    applyMaterial(entry);
+    renderInspector();
+    renderMeshList();
+  };
+  sel.onfocus = () => setActiveSlot(sel.dataset.map);
+});
+
+for (const [id, key, label, isChk] of [
+  ['baseColor', 'baseColor'], ['emissiveColor', 'emissiveColor'],
+  ['metalness', 'metalness', 'metalVal'], ['roughness', 'roughnessVal', 'roughVal'],
+  ['emissiveIntensity', 'emissiveIntensity', 'emisVal'], ['normalScale', 'normalScale', 'normVal'],
+  ['doubleSide', 'doubleSide', null, true], ['alphaCut', 'alphaCut', null, true],
+  ['flipY', 'flipY', null, true], ['invertRough', 'invertRough', null, true]
+]) {
+  $('#' + id).addEventListener('input', e => {
+    if (state.selected < 0) return;
+    const entry = state.meshes[state.selected];
+    entry.cfg[key] = isChk ? e.target.checked : (e.target.type === 'range' ? parseFloat(e.target.value) : e.target.value);
+    if (label) $('#' + label).textContent = entry.cfg[key].toFixed(2);
+    applyMaterial(entry);
+  });
+}
+
+$('#autoAllBtn').onclick = () => {
+  state.meshes.forEach((m, i) => {
+    const g = autoGuessMesh(m, i, state.meshes.length);
+    m.cfg = g.cfg; m.autoMatched = g.autoMatched;
+    applyMaterial(m);
+  });
+  renderMeshList(); renderInspector();
+  status('Re-ran auto-guessing on all meshes.');
+};
+
+$('#applyAllBtn').onclick = () => {
+  if (state.selected < 0) return;
+  const src = state.meshes[state.selected].cfg;
+  state.meshes.forEach(m => { m.cfg = { ...src }; m.autoMatched = false; applyMaterial(m); });
+  renderMeshList();
+  status(`Copied ${state.meshes[state.selected].name} material settings to all ${state.meshes.length} meshes.`);
+};
+
+$('#isolateBtn').onclick = e => {
+  state.isolate = !state.isolate;
+  e.target.setAttribute('aria-pressed', String(state.isolate));
+  state.meshes.forEach((m, i) => { m.mesh.visible = !state.isolate || i === state.selected; });
+};
+$('#wireBtn').onclick = e => {
+  state.wire = !state.wire;
+  e.target.setAttribute('aria-pressed', String(state.wire));
+  state.meshes.forEach(applyMaterial);
+};
+$('#gridBtn').onclick = e => {
+  grid.visible = !grid.visible;
+  e.target.setAttribute('aria-pressed', String(grid.visible));
+};
+$('#upAxis').onchange = e => { state.upAxis = e.target.value; reframe(); };
+$('#rotYBtn').onclick = () => { state.rotY = (state.rotY + Math.PI / 2) % (Math.PI * 2); reframe(); };
+$('#flipAllY').onclick = () => {
+  const next = state.selected >= 0 ? !state.meshes[state.selected].cfg.flipY : false;
+  state.meshes.forEach(m => { m.cfg.flipY = next; applyMaterial(m); });
+  renderInspector();
+  status('Set Flip Texture Y = ' + next + ' for all meshes.');
+};
+$('#centerBtn').onclick = reframe;
+$('#lightPreset').onchange = e => {
+  const v = e.target.value;
+  if (v === 'studio') { keyLight.intensity = 2.6; fillLight.intensity = 1.3; rimLight.intensity = 1.4; hemi.intensity = 0.9; }
+  else if (v === 'space') { keyLight.intensity = 3.6; fillLight.intensity = 0.65; rimLight.intensity = 2.2; hemi.intensity = 0.35; }
+  else { keyLight.intensity = 2.2; fillLight.intensity = 2.2; rimLight.intensity = 1.4; hemi.intensity = 1.5; }
+};
+
+// Save / Load preset JSON
+$('#savePresetBtn').onclick = () => {
+  const data = {
+    zip: state.zipName, upAxis: state.upAxis, rotY: state.rotY,
+    meshes: Object.fromEntries(state.meshes.map(m => [m.name, m.cfg]))
+  };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = state.zipName.replace(/\.zip$/i, '') + '-materials.json';
+  a.click();
+};
+$('#loadPresetBtn').onclick = () => $('#presetInput').click();
+$('#presetInput').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (data.upAxis) { state.upAxis = data.upAxis; $('#upAxis').value = data.upAxis; }
+    if (typeof data.rotY === 'number') state.rotY = data.rotY;
+    for (const m of state.meshes) {
+      if (data.meshes?.[m.name]) { m.cfg = { ...makeDefaultCfg(), ...data.meshes[m.name] }; m.autoMatched = false; applyMaterial(m); }
+    }
+    reframe(); renderMeshList(); renderInspector();
+    status('Loaded preset ' + f.name);
+  } catch (err) { status('Bad preset JSON: ' + err.message); }
+  e.target.value = '';
+};
+
+// Export GLB
+$('#exportBtn').onclick = async () => {
+  if (!state.meshes.length) return;
+  const btn = $('#exportBtn');
+  btn.disabled = true; btn.textContent = 'Exporting…';
+  status('Baking textures & writing binary GLB 2.0…');
+  try {
+    applyTransform();
+    const maxRes = parseInt($('#texLimit').value, 10) || 0;
+    const blob = await exportGLB(state.meshes, modelRoot.matrixWorld, maxRes);
+    const outName = state.zipName.replace(/\.zip$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') + '.glb';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = outName;
+    a.click();
+    status(`Exported ${outName} (${(blob.size / 1024 / 1024).toFixed(2)} MB) — ready for assets/models/wholock/<Species>/`);
+  } catch (err) {
+    console.error(err);
+    status('Export failed: ' + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = 'Export GLB';
+  }
+};
+</script>
+</body>
+</html>

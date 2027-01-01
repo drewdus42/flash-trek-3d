@@ -1,0 +1,78 @@
+# Large single-file offline bundles & APK (distributed via GitHub Releases)
+/Meridian.html
+/Meridian-Fleet.html
+/Meridian.apk
+/Meridian*.tmp
+
+# Local Android signing keys & build cache
+/android/.local/
+
+# Raw source zip archives (not used at runtime)
+/assets/models/wholock/Need convert to glb/
+
+# Local exported settings backups
+/Meridian-Fleet-Settings Latest.json
+
+# Redundant unreduced wholock GLBs (runtime/ versions used) & retired ships
+/assets/models/runtime/Borg/borg_tactical_cube.glb
+/assets/models/runtime/Federation/autolycus.glb
+/assets/models/runtime/Federation/reliant_ncc1864.glb
+/assets/models/runtime/Federation/u.s.s._vengeance.glb
+/assets/models/runtime/Federation/waldeinsamkeit.glb
+/assets/models/wholock/Arkonian/star_trek_-_arkonian_military_vessel.glb
+/assets/models/wholock/Bajoran/Star_Trek_Deep_Space_Nine_DS9.glb
+/assets/models/wholock/Borg/borg_probe.glb
+/assets/models/wholock/Borg/borg_tactical_cube.glb
+/assets/models/wholock/Borg/unimatrix.glb
+/assets/models/wholock/Breen/star_trek_-_breen_cruiser.glb
+/assets/models/wholock/Cardassian/keldon_class.glb
+/assets/models/wholock/Federation/autolycus.glb
+/assets/models/wholock/Federation/constitution_class_iii.glb
+/assets/models/wholock/Federation/danube_class.glb
+/assets/models/wholock/Federation/excalibur.glb
+/assets/models/wholock/Federation/fleet_operations.glb
+/assets/models/wholock/Federation/glenn_class_starship.glb
+/assets/models/wholock/Federation/jupiter.glb
+/assets/models/wholock/Federation/lamarr_class__voyager_a.glb
+/assets/models/wholock/Federation/lexington_class.glb
+/assets/models/wholock/Federation/luna.glb
+/assets/models/wholock/Federation/maputo.glb
+/assets/models/wholock/Federation/odessey_class__enterprise_f.glb
+/assets/models/wholock/Federation/onaca.glb
+/assets/models/wholock/Federation/phalanx.glb
+/assets/models/wholock/Federation/prometheus_nx_59650.glb
+/assets/models/wholock/Federation/protostar_nx.glb
+/assets/models/wholock/Federation/reliant_ncc1864.glb
+/assets/models/wholock/Federation/roanoke.glb
+/assets/models/wholock/Federation/sol_station.glb
+/assets/models/wholock/Federation/star_trek_-_steamrunner_class.glb
+/assets/models/wholock/Federation/star_trek_dedication_class_starship.glb
+/assets/models/wholock/Federation/star_trek_federation_soulwolf_class.glb
+/assets/models/wholock/Federation/star_trek_nova_class.glb
+/assets/models/wholock/Federation/star_trek_uss_cerritos_-_lower_decks.glb
+/assets/models/wholock/Federation/temporal_research.glb
+/assets/models/wholock/Federation/theurgy.glb
+/assets/models/wholock/Federation/type_1_drydock_star_trek.glb
+/assets/models/wholock/Federation/typhoon.glb
+/assets/models/wholock/Federation/u.s.s._vengeance.glb
+/assets/models/wholock/Federation/uss_cerritos_-_season_2.glb
+/assets/models/wholock/Federation/uss_essex_ncc-1952_star_trek_fan_design_ship.glb
+/assets/models/wholock/Federation/uss_voyager_4k_textures_star_trek_intrepid.glb
+/assets/models/wholock/Federation/uss_zheng_he.glb
+/assets/models/wholock/Federation/waldeinsamkeit.glb
+/assets/models/wholock/Kazon/kazon_raider.glb
+/assets/models/wholock/Klingon/22nd_century_klingon_raptor_version_2.glb
+/assets/models/wholock/Klingon/negh_var_class.glb
+/assets/models/wholock/Klingon/star_trek_klingon_bloodwing_class.glb
+/assets/models/wholock/Klingon/star_trek_klingon_kvek_class.glb
+/assets/models/wholock/Maquis/maquis_raider.glb
+/assets/models/wholock/Romulan/dhailkhina.glb
+/assets/models/wholock/Romulan/picard_romulan_variant_of_bird_of_prey.glb
+/assets/models/wholock/Romulan/tlaru_intel_carrier_warbird.glb
+/assets/models/wholock/Son'a/sona_battleship.glb
+/assets/models/wholock/Son'a/sona_destroyer.glb
+/assets/models/wholock/Terran/terran_empire_iss_defiant_nx-74205.glb
+/assets/models/wholock/Terran/terran_empire_iss_enterprise_ncc-1701.glb
+/assets/models/wholock/Terran/terran_empire_iss_enterprise_nx-01.glb
+/assets/models/wholock/Terran/terran_hangar.glb
+/assets/models/wholock/Vidiian/vidiian_warship.glb

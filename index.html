@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Meridian • The Kestrel Convoy</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="src/hud.css">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="orbit" viewBox="0 0 40 40"><circle cx="20" cy="20" r="13"/><ellipse cx="20" cy="20" rx="21" ry="6" transform="rotate(-36 20 20)"/><circle cx="31" cy="7" r="2.4" fill="currentColor"/></symbol>
+<symbol id="map" viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m12 1 10 5.5v11L12 23 2 17.5v-11zM2 6.5 12 12l10-5.5M12 12v11M7 4l10 5.5V14"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 4v16m8-16v16"/></symbol>
+<symbol id="task" viewBox="0 0 24 24"><path d="m12 1 11 11-11 11L1 12Z"/><path d="m12 7 5 5-5 5-5-5Z" fill="currentColor"/></symbol>
+<symbol id="beam" viewBox="0 0 36 36"><path d="m6 29 12-16 5 5-16 12zM4 32l-1-1 10-16M19 23l-13 10M25 3l-1 7m4 2 5-2m-5 6 5 4M19 9l-4-5M26 10l5-6"/><circle cx="24" cy="13" r="2" fill="currentColor"/></symbol>
+<symbol id="torp" viewBox="0 0 36 36"><path d="M10 20 24 6l8-2-2 8-14 14-6-6ZM12 18l-5 1-4 5 8-1m7 1-1 5-5 4 1-8M20 10l6 6M9 27l-5 5m2-6-4 4m8 0-4 4"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3 5v7q2 7 9 10 7-3 9-10V5Z"/></symbol>
+<symbol id="hull" viewBox="0 0 24 24"><path d="m12 2 10 20-10-5-10 5Z"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m4 4 16 16M4 20 20 4"/></symbol>
+</defs></svg>
+<canvas id="world"></canvas>
+<canvas id="overlay"></canvas>
+<div id="flight">
+	<div id="topLeft">
+		<header><svg><use href="#orbit"/></svg><div><small id="sector"></small><h1 id="location"></h1></div><div id="repBadge" data-action="ship" role="button" title="Fleet reputation (I)"><small>REP</small><b id="repCount">0</b></div><div id="latBadge" data-action="ship" role="button" title="Gold-pressed latinum (I)"><small>LAT</small><b id="latCount">0</b></div></header>
+		<div id="objective" data-action="log" role="button"><svg><use href="#task"/></svg><span id="order"></span><b id="progress"></b></div>
+		<button id="missionAction" data-action="locate" title="Mission action (L)">Objective</button>
+	</div>
+	<nav>
+		<button data-action="log" title="Missions (J)" aria-label="Missions"><svg><use href="#task"/></svg><span>Log</span><kbd>J</kbd></button>
+		<button data-action="chart" title="Sector map (M)" aria-label="Map"><svg><use href="#map"/></svg><span>Map</span><kbd>M</kbd></button>
+		<button data-action="ship" title="Ship and cargo (I)" aria-label="Ship"><svg><use href="#cube"/></svg><span>Ship</span><kbd>I</kbd></button>
+		<button data-action="pause" aria-label="Pause" title="Pause (Esc)"><svg><use href="#pause"/></svg></button>
+	</nav>
+	<button id="radar" aria-label="Open sector map" data-action="chart"><canvas id="scan"></canvas><span>25 KM</span></button>
+	<div id="status">
+		<button aria-label="Hold to fire phasers" id="laser" data-action="fire" title="Phasers (hold Space)"><kbd>1</kbd><svg><use href="#beam"/></svg><i></i></button>
+		<button aria-label="Launch torpedo" id="missile" data-action="torpedo" title="Photon torpedo (Q)"><kbd>2</kbd><svg><use href="#torp"/></svg><b id="ammo"></b><i></i></button>
+		<button aria-label="Fire disruptor" id="disruptor" data-action="disruptor" title="Disruptor bolt (3 / V)" hidden><kbd>3</kbd><svg><use href="#beam"/></svg><i></i></button>
+		<section id="gauges">
+			<div class="gauge" data-action="shield" title="Toggle shields (R)"><svg><use href="#shield"/></svg>Shields<span id="shieldText"></span><i id="shieldBar"></i></div>
+			<div class="gauge"><svg><use href="#hull"/></svg>Hull<span id="hullText"></span><i id="hullBar"></i></div>
+		</section>
+		<section id="power" aria-label="Power allocation">
+			<button data-action="power-s" title="Shift power to Shields (4)"><span id="shieldMode">SHD</span><b id="pwrS"></b></button>
+			<button data-action="power-w" title="Shift power to Weapons (5)"><span>WPN</span><b id="pwrW"></b></button>
+			<button data-action="power-e" title="Shift power to Engines (6)"><span>ENG</span><b id="pwrE"></b></button>
+		</section>
+	</div>
+	<aside id="targeting">
+		<div class="targetline"><small id="team"></small><span id="distance"></span></div>
+		<strong id="targetName"></strong><button class="touch-controls" id="cycle" data-action="cycle" aria-label="Next target">Next ›</button>
+		<div class="buttons"><button data-action="contacts" title="Contacts (C)">Contacts</button><button id="track" data-action="approach" title="Approach (G)">Approach</button><button id="use" data-action="use" title="Interact (E)">Hail</button></div>
+	</aside>
+	<div id="keys"><kbd>WASD</kbd> Fly <kbd>Tab</kbd> Lock <kbd>Space</kbd> Fire <kbd>Q</kbd> Torpedo</div>
+	<div id="stick" aria-label="Flight joystick"><div></div></div>
+	<div class="touch-controls" id="throttle">
+		<button data-action="reverse" aria-label="Reverse thrust">Rev</button>
+		<button data-action="brake">Stop</button>
+	</div>
+	<div class="touch-controls" id="systems">
+		<button data-action="boost">Boost</button>
+		<button id="defense" data-action="shield" aria-pressed="true"><svg><use href="#shield"/></svg>Shield</button>
+	</div>
+	<div class="touch-controls" id="magnify">
+		<button data-action="closer" aria-label="Zoom in">+</button>
+		<button data-action="wider" aria-label="Zoom out">−</button>
+	</div>
+	<button id="dock" data-action="dock"><kbd>F</kbd> Dock</button>
+</div>
+<div id="notice" role="status"></div>
+<button id="commBanner" data-action="log" hidden aria-live="polite"><span class="comm-wave" aria-hidden="true"></span><div><small id="commMeta"></small><strong id="commTitle"></strong><p id="commText"></p></div></button>
+<div id="powerWheel" hidden>
+	<div class="pw-ring"></div>
+	<div class="pw-hub"><small>PWR</small><b id="pwTotal"></b></div>
+	<div class="pw-node pw-s" id="pwNodeS"><span>SHD</span><b id="pwS"></b></div>
+	<div class="pw-node pw-w" id="pwNodeW"><span>WPN</span><b id="pwW"></b></div>
+	<div class="pw-node pw-e" id="pwNodeE"><span>ENG</span><b id="pwE"></b></div>
+</div>
+<div id="jump" hidden></div>
+<div id="menu" hidden></div>
+<div id="loader"><div><svg><use href="#orbit"/></svg><h1>MERIDIAN</h1><small>THE KESTREL CONVOY</small><div class="rail"><i></i></div><span id="loading">Preparing flight systems</span></div></div>
+<script type="module" src="src/main.js"></script>
+</body></html>

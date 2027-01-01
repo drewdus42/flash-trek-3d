@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Meridian • Fleet workshop</title>
+<style>
+@font-face{font-family:Archivo;src:url(data:font/woff2;base64,FONT_DATA);font-weight:100 900}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;--edge:#243849;--ink:#e3f2fc;--muted:#90adc2;--blue:#76e2fa;--dark:#091320;--gold:#ffc07e;background:var(--dark);color:var(--ink);font:14px Archivo,system-ui,sans-serif;color-scheme:dark;height:100dvh;display:grid;grid-template-rows:66px 1fr}
+header,nav,.row,footer,.segment,.title,.metric{display:flex;gap:8px;align-items:center}
+header{padding:0 20px;border-bottom:1px solid var(--edge);gap:14px}header svg{color:var(--blue);width:35px}
+strong,small,output,button{font-weight:600}header strong,small,.num,output{font-variant-numeric:tabular-nums}
+header strong,small{text-transform:uppercase;letter-spacing:1.6px}header strong{font-size:15px}
+header span{border-left:1px solid #395064;padding-left:15px;color:var(--muted)}.spacer{flex:1}
+button,select,input{font:inherit;color:inherit;background:#102131;border:1px solid #30495e;border-radius:5px;min-width:0;padding:9px 11px}button,select{cursor:pointer}button:hover,select:hover{background:#203d52}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--blue)}
+button{font-size:13px;font-weight:600}button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--blue);color:#071925;border-color:transparent}.primary:hover{background:#b8f3ff}
+main{min-height:0;display:grid;grid-template-columns:clamp(210px,19vw,290px) 1fr 6px var(--inspector,clamp(260px,23vw,340px))}
+aside{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--edge);padding:18px 0 0}
+small{display:block;font-size:10px;color:var(--muted)}.title{padding:0 16px;justify-content:space-between}.title b{font-size:12px;color:var(--blue)}#search{margin:14px 13px 6px}#species{margin:0 13px 10px}
+#resizer{background:var(--edge);cursor:col-resize;touch-action:none;transition:background .15s}#resizer:hover,#resizer.dragging{background:var(--blue)}
+#list{overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:#355068 transparent}
+#list button{display:flex;width:100%;text-align:left;border:0;border-radius:0;background:transparent;border-left:3px solid transparent;justify-content:space-between;gap:5px;padding:11px 13px;align-items:center}
+#list button:hover{background:#101f2e}#list button[aria-current=true]{background:#103448;border-color:var(--blue);color:var(--blue)}
+#list span small{margin-top:4px;font-size:10px;text-transform:none;letter-spacing:.3px;font-weight:400}#list output{font-size:11px;color:var(--muted)}#list .changed output{color:var(--gold)}
+section{min-height:0;min-width:0;display:grid;grid-template-rows:auto 1fr auto;background:#050c15}
+nav,footer{padding:13px 15px;flex-wrap:wrap;justify-content:space-between;background:#0a1623}nav{border-bottom:1px solid var(--edge)}
+.segment{gap:0}.segment button{border-radius:0;margin-left:-1px}.segment button:first-child{border-radius:5px 0 0 5px}.segment button:last-child{border-radius:0 5px 5px 0}
+button[aria-pressed=true]{color:var(--blue);background:#163a4b;border-color:#376779}
+#stage{position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at center,#11263b,#060e19 76%);min-height:0}
+#grid{position:absolute;inset:0;background-image:linear-gradient(#79c4e315 1px,transparent 1px),linear-gradient(90deg,#79c4e315 1px,transparent 1px);pointer-events:none}
+canvas,#labels{position:absolute;inset:0;width:100%;height:100%}canvas{touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#labels{pointer-events:none}
+#labels button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);font-size:12px;white-space:nowrap;padding:5px 8px;border-color:transparent;background:#071323d9;color:#acc6d9}
+#labels button.active{border-color:#5ed5ef80;color:var(--blue)}#labels button:hover{border-color:#fff}
+#scaleBar{position:absolute;bottom:15px;left:16px;text-align:center;color:#b0d1e6;border:solid currentColor;border-width:0 1px 1px;font:11px monospace;padding-bottom:4px;white-space:nowrap;pointer-events:none}
+#progress{height:2px;position:absolute;background:var(--blue);left:0;top:0}#message{position:absolute;top:16px;left:50%;transform:translateX(-50%);background:#0c2434ed;color:var(--blue);padding:8px 14px;max-width:92%;border-radius:4px;font-size:12px;pointer-events:none}#message:empty{display:none}
+footer{border-top:1px solid var(--edge);font-size:12px;color:var(--muted)}footer button{padding:6px 10px}footer output{min-width:45px;text-align:center}
+article{border-left:1px solid var(--edge);padding:20px;overflow:auto}article .row{justify-content:space-between}
+h1{margin:9px 0 5px;font-size:25px;letter-spacing:-.6px}p{color:var(--muted);margin:6px 0 12px;font-size:13px;line-height:1.55}
+hr{border:none;border-top:1px solid var(--edge);margin:20px 0}label{font-weight:600}.num{width:72px;padding:7px;color:var(--blue);text-align:right}
+input[type=range]{width:100%;padding:0;margin:14px 0 8px;accent-color:var(--blue);cursor:pointer}
+.metric{justify-content:space-between;color:var(--muted);font-size:11px;margin-bottom:18px}
+article select{width:100%;margin-top:9px}article .row button{flex:1}
+#changed{color:var(--gold);letter-spacing:.5px}#reset{background:none}#note{font-size:12px}#license{background:transparent;color:var(--muted);border:0;font-weight:400;padding:12px}
+dialog{width:min(540px,92vw);border:1px solid var(--edge);background:var(--dark);color:var(--ink)}textarea{width:100%;height:40vh}
+@media(max-width:1000px){main{grid-template-columns:188px 1fr 6px var(--inspector,230px)}article{padding:14px}nav,footer{padding:8px}.tip,header span{display:none}}
+@media(max-width:760px){body{height:auto;display:block}header{height:54px;padding:8px;gap:6px}header strong{font-size:12px}header button{font-size:11px;padding:8px}header svg{width:25px}main{display:flex;flex-direction:column}#resizer{display:none}section{order:-2;height:56dvh;min-height:365px}article{order:-1;overflow:visible}#list{max-height:350px}article hr{margin:12px 0}aside{border-top:1px solid var(--edge)}.tip{display:none}#changed{display:none}nav button,nav select{font-size:12px;padding:7px}}
+article{scrollbar-width:thin;scrollbar-color:#355068 transparent}
+article hr{margin:14px 0}article .num{padding:5px;width:65px}
+input[type=range]{margin:6px 0 3px}
+.metric{margin-bottom:12px}
+#skirmishHud{position:absolute;inset:12px 12px auto;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:start;pointer-events:none;z-index:3}
+#skirmishHud>*{pointer-events:auto;background:#071323e6;border:1px solid #2b4a63;border-radius:6px;padding:9px 11px}
+.fighter b{display:block;font-size:12px;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fighter.a b{color:var(--blue)}.fighter.b b{color:#ff8f75}
+.bar{height:6px;background:#132638;border-radius:3px;overflow:hidden;margin:3px 0 5px}
+.bar i{display:block;height:100%;transition:width .08s}
+.bar.sh i{background:#52d1ff}.bar.hu i{background:#66e3a8}
+.fighter.b .bar.hu i{background:#ff7a61}
+.statline{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+#skirmishCtrl{display:flex;flex-direction:column;align-items:center;gap:6px;min-width:168px}
+#skirmishCtrl .row{gap:5px}
+#skirmishCtrl button{padding:6px 9px;font-size:11px}
+#skirmishStatus{font-size:11px;color:var(--gold);text-align:center;min-height:15px}
+.section-label{margin:4px 0 10px;color:var(--blue)}
+.weapon-box{border:1px solid #233c52;border-radius:6px;padding:9px 10px;margin:8px 0;background:#081625}
+.weapon-box label{display:block;font-size:11px;color:var(--muted);font-weight:600;margin:6px 0 3px}
+.weapon-box label:first-child{margin-top:0}
+.weapon-box select{margin-top:0}
+.weapon-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.weapon-grid label{display:block;font-size:10px;color:var(--muted);font-weight:500;margin:0 0 3px}
+.weapon-grid .num{width:100%;padding:5px;font-size:12px}
+#loadoutSummary{font-size:11px;color:var(--muted);line-height:1.45;margin:8px 0 0}
+.sk-pwr{display:flex;gap:8px;font-size:10px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+.sk-pwr b{color:var(--blue);font-weight:600}
+@media(max-width:760px){#skirmishHud{grid-template-columns:1fr 1fr;gap:6px}#skirmishCtrl{grid-column:1/-1;order:-1;flex-direction:row;flex-wrap:wrap;justify-content:center}}
+@media(max-height:850px) and (min-width:761px){article{padding:14px}article hr{margin:10px 0}article p{margin:4px 0 8px}article h1{font-size:21px}.metric{margin-bottom:7px}}
+</style>
+<script type="importmap">/*IMPORTS*/</script></head>
+<body>
+<header><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2"><circle cx="20" cy="20" r="14"/><path d="M2 28 38 12M10 34 30 6M19 3v7M21 30v7"/></svg><strong>Meridian</strong><span>Fleet workshop</span><div class="spacer"></div><small id="changed"></small><input type="file" id="file" accept=".json,application/json" hidden><button id="import">Import</button><button id="copy">Copy</button><button id="export" class="primary">Export JSON ↓</button></header>
+<main>
+<aside><div class="title"><small>Model roster</small><b id="loaded"></b></div><input type="search" id="search" placeholder="Find ship or faction" aria-label="Search roster"><select id="species" aria-label="Filter by species"><option value="">All species</option></select><div id="list"></div><button id="license">Model credits ↗</button></aside>
+<section><nav><div class="segment"><button data-mode="single">Solo</button><button data-mode="pair">Compare</button><button data-mode="fleet">All models</button><button data-mode="skirmish">Skirmish</button></div>
+<select id="view" aria-label="Viewing angle"><option value="55">Flight view</option><option value="90">Top view</option><option value="0">Profile</option><option value="30">Three-quarter</option></select></nav>
+<div id="stage"><div id="grid"></div><canvas id="display"></canvas><div id="labels"></div>
+<div id="skirmishHud" hidden>
+<div class="fighter a"><b id="skNameA"></b><div class="statline"><span>Shields</span><span id="skShTextA"></span></div><div class="bar sh"><i id="skShBarA"></i></div><div class="statline"><span>Hull</span><span id="skHuTextA"></span></div><div class="bar hu"><i id="skHuBarA"></i></div><div class="sk-pwr" id="skPwrA"></div></div>
+<div id="skirmishCtrl"><div class="row"><button id="skirmishToggle" class="primary">Pause</button><button id="skirmishReset">Restart</button><button id="skirmishSpeed">1x</button></div><div id="skirmishStatus"></div></div>
+<div class="fighter b"><b id="skNameB"></b><div class="statline"><span>Shields</span><span id="skShTextB"></span></div><div class="bar sh"><i id="skShBarB"></i></div><div class="statline"><span>Hull</span><span id="skHuTextB"></span></div><div class="bar hu"><i id="skHuBarB"></i></div><div class="sk-pwr" id="skPwrB"></div></div>
+</div>
+<div id="scaleBar"></div><div id="progress"></div><div id="message" role="status">Preparing models…</div></div>
+<footer><div class="row"><button id="minus" aria-label="Zoom out">−</button><output id="zoom"></output><button id="plus" aria-label="Zoom in">+</button><button id="fit">Fit</button></div><div class="row" id="pairSepWrap"><label for="pairSep" style="font-size:11px;color:var(--muted)">Separation</label><input type="range" id="pairSep" min="0" max="150" value="100" style="width:110px;margin:0"><output id="pairSepVal">100%</output><button id="pairOverlap" aria-pressed="false">Overlap</button></div><span class="tip">Drag to rotate · Shift + drag to pan</span><button id="pan" aria-pressed="false">Pan</button></footer></section>
+<div id="resizer" role="separator" aria-orientation="vertical" aria-label="Resize inspector pane"></div>
+<article><small id="category"></small><h1 id="name"></h1><p id="size"></p>
+<div class="row"><button id="prev">← Previous</button><button id="next">Next →</button></div>
+<hr>
+<div class="row"><label for="scale">Ship scale</label><div><input class="num" id="scaleValue" type="number" aria-label="Scale percent" min="10" max="400"> %</div></div>
+<input type="range" id="scale" min="10" max="400"><div class="metric"><span>10%</span><span>100% = in game</span><span>400%</span></div>
+<div class="row"><label for="rot">Rotation offset</label><div><input class="num" id="rotValue" type="number" aria-label="Rotation offset degrees" min="-180" max="180"> °</div></div>
+<input type="range" id="rot" min="-180" max="180" step="1"><div class="metric"><span>−180°</span><span>0° = default</span><span>+180°</span></div>
+<div class="row" style="margin-bottom:10px"><button data-rot="-90">−90°</button><button data-rot="0">0°</button><button data-rot="90">+90°</button><button data-rot="180">180°</button></div>
+<div class="row"><label for="dark">Hull darkness</label><div><input class="num" id="darkValue" aria-label="Darkness percent" type="number" min="-75" max="95"> %</div></div>
+<input type="range" id="dark" min="-75" max="95"><div class="metric"><span>Lighter</span><span>0 = in game</span><span>Darker</span></div>
+<div class="row"><label for="reflect">Reflectivity</label><div><input class="num" id="reflectValue" aria-label="Reflectivity percent" type="number" min="-100" max="100"> %</div></div>
+<input type="range" id="reflect" min="-100" max="100"><div class="metric"><span>No reflection</span><span>Stronger</span></div>
+<div class="row"><label for="shine">Shininess</label><div><input class="num" id="shineValue" aria-label="Shininess percent" type="number" min="-100" max="100"> %</div></div>
+<input type="range" id="shine" min="-100" max="100"><div class="metric"><span>Matte</span><span>Polished</span></div>
+<div class="row"><label for="contrast">Contrast</label><div><input class="num" id="contrastValue" aria-label="Contrast percent" type="number" min="-100" max="100"> %</div></div>
+<input type="range" id="contrast" min="-100" max="100"><div class="metric"><span>Soft</span><span>High contrast</span></div>
+<div id="repRow">
+<div class="row"><label id="priceLabel" for="rep">Reputation unlock</label><div><input class="num" id="repValue" aria-label="Reputation unlock" type="number" min="0" max="35000" step="100"> REP</div></div>
+<input type="range" id="rep" min="0" max="35000" step="50"><div class="metric"><span>0</span><span>Shipyard</span><span>35,000</span></div>
+</div>
+<hr><small class="section-label">Power &amp; hull systems</small>
+<div class="row"><label for="powerBars">Power bars</label><div><input class="num" id="powerBarsValue" aria-label="Total power bars" type="number" min="3" max="9"> bars</div></div>
+<input type="range" id="powerBars" min="3" max="9"><div class="metric"><span>3 bars</span><span>S / W / E pool</span><span>9 bars</span></div>
+<div class="row"><label for="speed">Speed</label><div><input class="num" id="speedValue" aria-label="Ship speed" type="number" min="0" max="60"> u/s</div></div>
+<input type="range" id="speed" min="0" max="60"><div class="metric"><span>Stationary</span><span>Cruise speed</span><span>60 u/s</span></div>
+<div class="row"><label for="hull">Hull HP</label><div><input class="num" id="hullValue" aria-label="Hull HP" type="number" min="10" max="1000" step="5"> HP</div></div>
+<input type="range" id="hull" min="10" max="1000" step="5"><div class="metric"><span>10</span><span>Armor pool</span><span>1000</span></div>
+<div class="row"><label for="shield">Shield HP</label><div><input class="num" id="shieldValue" aria-label="Shield HP" type="number" min="0" max="1000" step="5"> HP</div></div>
+<input type="range" id="shield" min="0" max="1000" step="5"><div class="metric"><span>0</span><span>Shield pool</span><span>1000</span></div>
+<div class="row"><label for="torpCap">Torpedo capacity</label><div><input class="num" id="torpCapValue" aria-label="Torpedo capacity" type="number" min="0" max="200" step="2"> torps</div></div>
+<input type="range" id="torpCap" min="0" max="200" step="2"><div class="metric"><span>0 (none)</span><span>Magazine</span><span>200</span></div>
+<small class="section-label">Ship weapons</small>
+<div class="weapon-box">
+<label for="phaserType">Phaser</label><select id="phaserType" aria-label="Phaser type"></select>
+<label for="torpedoType">Torpedo</label><select id="torpedoType" aria-label="Torpedo type"></select>
+<label for="disruptorType">Disruptor</label><select id="disruptorType" aria-label="Disruptor type"></select>
+<p id="loadoutSummary"></p>
+</div>
+<small class="section-label">Weapon library (shared stats)</small>
+<div class="weapon-box">
+<label for="weaponEdit">Edit weapon type</label><select id="weaponEdit" aria-label="Select weapon type to edit"></select>
+<div class="weapon-grid">
+<div><label for="wShieldDmg">Shield dmg</label><input class="num" id="wShieldDmg" type="number" min="0" max="200"></div>
+<div><label for="wHullDmg">Hull dmg</label><input class="num" id="wHullDmg" type="number" min="0" max="200"></div>
+<div><label for="wRange">Radius</label><input class="num" id="wRange" type="number" min="20" max="400"></div>
+</div>
+<div class="row" style="margin-top:8px"><button id="resetWeapon">Reset weapon type</button></div>
+</div>
+<div class="row"><button id="reset">Reset ship</button><button id="original" aria-pressed="false">Original</button></div>
+<hr><label for="reference">Compare against</label><select id="reference"></select>
+<select id="light" aria-label="Star lighting"><option value="0">Warm star</option><option value="1">Blue star</option><option value="2">Violet star</option></select>
+<hr><small>Save your adjustments</small><p id="note">Changes stay in this browser. Export JSON and send the file back to apply your settings to the game.</p>
+<div class="row"><button id="resetAll">Reset all models</button></div>
+</article></main>
+<dialog id="textDialog"><h2 id="dialogTitle"></h2><textarea readonly id="raw"></textarea><form method="dialog"><button>Close</button></form></dialog>
+<!--GLB_DATA-->
+<script type="module">
+const credits=/*CREDITS*/
+/*EDITOR*/
+</script></body></html>
