@@ -495,6 +495,9 @@ export class Simulation{
 		}
 		if(t.grace>0)return
 		t.hp=Math.max(0,t.hp-hullHit)
+		if(t.boss&&t.operation&&campaign(this.save).stage.startsWith('p_beat4')&&t.hp<t.max*0.75){
+			t.hp=t.max*0.75
+		}
 		if(!t.hp){
 			if(t===p)this.emit('destroyed')
 			else this.remove(t)
@@ -614,7 +617,7 @@ export class Simulation{
 		this.patrolTime+=dt
 		const p=this.player,s=this.save
 		for(const a of this.allies){
-			if(a===this.convoy)continue
+			if(a===this.convoy||a.isVorn)continue
 			const st=defaultShipStats(a.type)
 			const armed=st.phasers.on||st.disruptors.on||st.torpedoes.on
 			const opponent=armed?this.enemies.filter(t=>!t.operation||a.operation||a.support||dist(a,t)<75).sort((x,y)=>dist(a,x)-dist(a,y))[0]:null

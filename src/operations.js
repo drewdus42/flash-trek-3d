@@ -169,7 +169,7 @@ export function setup(g){
 		g.engaged=true
 		if(a.stage==='p_beat1'){
 			g.player.hp=100;s.lowered=true;g.player.shield=0
-			const vorn=mkShip(CAST_SHIPS.ALLY_VORN,0,32,1,{name:'IKS Vorn',captain:'Korag',hostile:false,faction:4,isVorn:true,shield:0})
+			const vorn=mkShip(CAST_SHIPS.ALLY_VORN,28,4,1,{name:'IKS Vorn',captain:'Korag',hostile:false,faction:4,isVorn:true,shield:0,angle:0})
 			g.allies.push(vorn)
 			g.cutscene={active:true,beat:1,controlsLocked:true}
 			setLocks(g,{canThrust:false,canShield:false,canPhaser:false,canTorpedo:false,canRoutePower:false})
@@ -285,7 +285,7 @@ export function onDialogDone(g,id){
 		if(vorn){g.emit('blast',vorn);g.allies=g.allies.filter(x=>x!==vorn)}
 		g.shake=1.2
 		g.player.hp=45
-		g.player.vx=0;g.player.vz=-24 // Radial impulse push away from Vorn
+		g.player.vx=-24;g.player.vz=0 // Radial impulse push sideways away from Vorn
 		g.redAlert=true
 		g.emit('alert','federation')
 		g.emit('dialog',{id:'beat2',blocking:true})
@@ -536,13 +536,19 @@ export function missionTick(g,dt){
 			g.emit('dialog',{id:'beat4b',blocking:false})
 		}
 	}
-	// Prologue Beat 4C: Strip IKS Bloodfang shields <= 25% OR hull <= 75%
-	if(a.stage==='p_beat4c'){
+	// Prologue Beat 4: ensure IKS Bloodfang can never be destroyed before its retreat dialogue
+	if(a.stage==='p_beat4a'||a.stage==='p_beat4b'||a.stage==='p_beat4c'){
 		const boss=g.enemies.find(e=>e.boss)
-		if(boss&&(boss.shield/boss.limit<=0.25||boss.hp/boss.max<=0.75)){
-			a.stage='p_beat4d'
-			boss.invulnerable=true;boss.retreating=true;boss.cloakTarget=0
-			g.emit('dialog',{id:'beat4d',blocking:true})
+		if(boss){
+			const shPct=boss.limit>0?boss.shield/boss.limit:1
+			const huPct=boss.max>0?boss.hp/boss.max:1
+			if(huPct<0.75)boss.hp=boss.max*0.75
+			if(shPct<=0.25||huPct<=0.75){
+				a.stage='p_beat4d'
+				boss.invulnerable=true;boss.retreating=true;boss.cloakTarget=0
+				setLocks(g,{canThrust:true,canShield:true,canPhaser:false,canTorpedo:false,canRoutePower:true})
+				g.emit('dialog',{id:'beat4d',blocking:true})
+			}
 		}
 	}
 }

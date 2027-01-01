@@ -317,18 +317,18 @@ header{gap:6px}header small{letter-spacing:1px}
 .touch #radar span{font-size:8px;padding:2px;right:3px;bottom:3px}
 .touch .touch-controls button,.touch #cycle{font-size:10px;padding:6px;letter-spacing:.55px;color:var(--ice)}
 .touch #targeting{top:calc(var(--t) + 49px);bottom:auto;right:var(--r);padding:7px;width:clamp(218px,27vw,286px);background:#06101ec7}
-.touch #targeting .targetline,.touch #targetName{margin-right:52px}
+.touch #targeting .targetline,.touch #targetName{margin-right:0}
 .touch #targetName{font-size:12px;margin-top:4px;margin-bottom:9px;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
-.touch #cycle{top:3px;right:5px;width:47px}
+.touch #cycle{top:calc(100% + 5px);right:0;left:0;width:100%;min-height:36px;background:#081827e6;border:1px solid var(--line)}
 .touch #targeting button{font-size:10px;letter-spacing:.15px;padding:6px}
 .touch #status{display:contents}
-.touch #status>button{position:absolute;right:var(--r);height:var(--unit);width:var(--unit);border-radius:50%;overflow:hidden}
-.touch #status>#laser{bottom:var(--b)}
-.touch #status>#missile{bottom:calc(var(--b) + var(--unit) + 8px)}
-.touch #status>#disruptor{bottom:calc(var(--b) + var(--unit)*2 + 16px)}
+.touch #status>button{position:absolute;right:var(--r);top:50%;bottom:auto;height:var(--unit);width:var(--unit);border-radius:50%;overflow:hidden}
+.touch #status>#missile{transform:translateY(-50%)}
+.touch #status>#laser{transform:translateY(calc(50% + 8px))}
+.touch #status>#disruptor{transform:translateY(calc(-150% - 8px))}
 .touch #ammo{right:12%;bottom:15%}
 .touch #status>button i{bottom:6px;left:0;height:3px}
-.touch #systems{right:calc(var(--r) + var(--unit) + 8px);bottom:var(--b)}
+.touch #systems{right:var(--r);bottom:var(--b)}
 .touch #systems button{width:calc(var(--unit) + 2px);flex-direction:column;gap:2px;font-size:9px}
 .touch #systems svg{height:16px;width:16px}
 .touch #defense[aria-pressed=true]{background:#0d3e52dd;border-color:#6ddfff}

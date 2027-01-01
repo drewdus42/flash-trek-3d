@@ -65,7 +65,7 @@ export function createDialog({onAdvance,onChoice,onSkip,onEmpty}){
 
 	function show(lines,opts={}){
 		clearAuto()
-		queue=lines.map(l=>typeof l==='object'?l:{who:l[0],text:l[1],title:l[2],alert:l[3]})
+		queue=lines.map(l=>Array.isArray(l)?{who:l[0],text:l[1],title:l[2],alert:l[3]}:l)
 		blocking=opts.blocking??true
 		choices=opts.choices||null
 		onDone=opts.onDone||null
