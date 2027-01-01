@@ -456,6 +456,7 @@ export class Simulation{
 			return
 		}
 		const p=this.player
+		if(t===p&&this.save.godMode)return
 		if(t!==p&&source===p&&!t.hostile)this.provoke(t)
 		const shieldsUp=(t!==p||this.shields)&&t.shield>0
 		let absorbed=0,hullHit=0
@@ -514,7 +515,9 @@ export class Simulation{
 	shoot(dt,input){
 		const p=this.player,t=this.target,s=this.save,stats=this.shipStats,pf=this.powerFactors
 		this.beamTime=Math.max(0,this.beamTime-dt)
-		if((input.disruptor||input.fire&&!stats.phasers.on)&&stats.disruptors.on&&(p.disruptorCd||0)<=0){
+		const autoHostile=!!(input.autoFire&&t&&t.hostile&&t.hp>0)
+		const autoDisrupt=autoHostile&&stats.disruptors.on&&dist(p,t)<=stats.disruptors.range*pf.weaponRange&&Math.abs(wrap(direction(p,t)-p.angle))<.35
+		if((input.disruptor||input.fire&&!stats.phasers.on||autoDisrupt)&&stats.disruptors.on&&(p.disruptorCd||0)<=0){
 			p.disruptorCd=.65
 			const range=stats.disruptors.range*pf.weaponRange
 			const sh=stats.disruptors.shieldDmg*pf.weaponDamage,hu=stats.disruptors.hullDmg*pf.weaponDamage
@@ -526,19 +529,20 @@ export class Simulation{
 			if(input.torp&&stats.torpedoes.on&&p.reload<=0){
 				p.reload=.3
 				const torpRange=stats.torpedoes.range*pf.weaponRange
-				if(!p.ammo)this.note('Resupply torpedoes at a station')
+				if(!p.ammo&&!s.infAmmo)this.note('Resupply torpedoes at a station')
 				else if(dist(p,t)>torpRange)this.note(stats.torpedoes.name+' range '+(torpRange*25/1000).toFixed(2)+' km')
 				else{
-					this.provoke(t);p.ammo--;p.reload=1.55
+					this.provoke(t);if(!s.infAmmo)p.ammo--;p.reload=1.55
 					this.shots.push({...point(p.x,p.z,direction(p,t)),kind:'torpedo',weaponType:stats.torpedoes.type,shooter:p,target:t,
 						shieldDmg:stats.torpedoes.shieldDmg*pf.weaponDamage,hullDmg:stats.torpedoes.hullDmg*pf.weaponDamage})
 					this.emit('launch')
 				}
 			}
-			if(input.fire&&stats.phasers.on&&p.cool<=0&&p.energy>=10){
+			const wantPhaser=input.fire||autoHostile
+			if(wantPhaser&&stats.phasers.on&&p.cool<=0&&p.energy>=10){
 				const baseRange=t.type===CUBE?Math.max(109,stats.phasers.range):stats.phasers.range
 				const phaserRange=baseRange*pf.weaponRange
-				if(dist(p,t)>phaserRange){p.cool=.45;this.note('Close to '+(phaserRange*25/1000).toFixed(2)+' km for '+stats.phasers.name)}
+				if(dist(p,t)>phaserRange){if(input.fire){p.cool=.45;this.note('Close to '+(phaserRange*25/1000).toFixed(2)+' km for '+stats.phasers.name)}}
 				else{
 					p.cool=.18;p.energy-=10;this.beamTime=.205
 					this.emit('beam',p,t,stats.phasers.type)

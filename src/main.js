@@ -37,6 +37,8 @@ function showComm(data){
 }
 let menu='',warp=0,course,destination,game,view,zoom=1,clock=0,last=0,bank=0
 let confirmDelete=null,confirmNew=null,slotsFull=false,fromTitle=false
+let autoFire=false
+try{autoFire=localStorage.getItem('meridian.autofire')==='1'}catch{}
 const preview=showroom(canvas=>new T.WebGLRenderer({canvas,antialias:true,alpha:true}),()=>game)
 const keys=new Set(),stick={gas:0},touch=new Map()
 let tapTorp=false,tapFire=false,tapDisruptor=false,resetHelm=()=>{}
@@ -68,9 +70,9 @@ function panel(name='',keepConfirm=false){
 	$('#menu').classList.toggle('docking',name==='dock')
 	$('#notice').textContent=''
 	if(name||warp)$('#commBanner').hidden=true
-	if(name)$('#menu').innerHTML=panels(name,game,destination,{activeSlot,confirmDelete,confirmNew,slotsFull,fromTitle})
-	if(name==='pause')audioReady().then(()=>{
-		if(menu==='pause'&&!$('#clip-count').dataset?.confirm)$('#clip-count').textContent=clipStatus()
+	if(name)$('#menu').innerHTML=panels(name,game,destination,{activeSlot,confirmDelete,confirmNew,slotsFull,fromTitle,autoFire})
+	if(name==='settings')audioReady().then(()=>{
+		if(menu==='settings'&&!$('#clip-count').dataset?.confirm)$('#clip-count').textContent=clipStatus()
 	})
 	if(name==='chart'&&mobile())$('.chart-select')?.addEventListener('change',e=>action('sector-'+e.target.value))
 	if(name==='yard')preview.inspect(save.ship)
@@ -221,7 +223,71 @@ function action(key){
 	}
 	if(menu==='credits'&&(key==='close'||key==='pause'))return panel(fromTitle?'title':'pause')
 	if(menu==='slots'&&(key==='pause'))return panel('pause')
-	if(menu==='sounds'&&(key==='pause'||key==='close'))return panel('pause')
+	if(menu==='sounds'&&(key==='pause'||key==='close'))return panel('settings')
+	if(key==='settings')return panel('settings')
+	if(key==='debug')return panel('debug')
+	if(key==='toggle-autofire'){
+		autoFire=!autoFire
+		try{localStorage.setItem('meridian.autofire',autoFire?'1':'0')}catch{}
+		return panel('settings')
+	}
+	if(key==='debug-ship'){
+		const nextId=Number($('#debugShip')?.value)
+		if(!yard.includes(nextId))return
+		transferring=true
+		$('#loading').textContent='Preparing '+classes[nextId][0]
+		$('#loader').hidden=false
+		loadShips([nextId]).then(()=>{
+			if(!save.owned.includes(nextId))save.owned.push(nextId)
+			save.ship=nextId
+			game.player.hp=100;game.player.shield=game.maxShields;game.player.ammo=game.maxAmmo;game.player.lostPower=0
+			sound('spawn');view.reset();unloadOthers(shipIds(game));game.store()
+			panel('debug');notify('Switched to '+classes[nextId][0])
+		}).catch(err=>{console.error(err);notify('Could not load ship')})
+			.finally(()=>{transferring=false;$('#loader').hidden=true})
+		return
+	}
+	if(key==='debug-warp'){
+		const sec=Number($('#debugSector')?.value)
+		if(!systems[sec])return
+		transferring=true
+		$('#loading').textContent='Teleporting to '+systems[sec].name
+		$('#loader').hidden=false
+		game.enter(sec,false)
+		const ids=shipIds(game)
+		loadShips(ids).then(()=>{
+			view.reset();unloadOthers(ids);game.store()
+			panel();notify('Teleported to '+systems[sec].name)
+		}).catch(err=>{console.error(err);panel('debug')})
+			.finally(()=>{transferring=false;$('#loader').hidden=true})
+		return
+	}
+	if(key==='debug-rep-5000'||key==='debug-rep-50000'){
+		const amt=key.endsWith('50000')?50000:5000
+		save.reputation+=amt;game.store();panel('debug');notify('+'+amt+' REP');return
+	}
+	if(key==='debug-lat-5000'||key==='debug-lat-50000'){
+		const amt=key.endsWith('50000')?50000:5000
+		save.latinum=(save.latinum||0)+amt;game.store();panel('debug');notify('+'+amt+' latinum');return
+	}
+	if(key==='debug-god'){save.godMode=!save.godMode;game.store();return panel('debug')}
+	if(key==='debug-ammo'){save.infAmmo=!save.infAmmo;if(save.infAmmo)game.player.ammo=game.maxAmmo;game.store();return panel('debug')}
+	if(key==='debug-repair'){
+		game.player.hp=100;game.player.shield=game.maxShields;game.player.ammo=game.maxAmmo;game.player.lostPower=0;save.crew=12
+		game.store();panel('debug');notify('Ship repaired & restocked');return
+	}
+	if(key==='debug-unlock'){
+		for(const sid of yard)if(!save.owned.includes(sid))save.owned.push(sid)
+		game.store();panel('debug');notify('All '+yard.length+' ships unlocked');return
+	}
+	if(key==='debug-max'){
+		save.power=3;save.grid=3;save.drive=3;save.perks=[0,1,2];game.player.shield=game.maxShields
+		game.store();panel('debug');notify('Upgrades & specialties maxed');return
+	}
+	if(key==='debug-kill'){
+		for(const e of [...game.enemies])game.damage(e,99999,game.player,99999)
+		game.store();panel('debug');notify('Sector hostiles cleared');return
+	}
 	if(key==='close'||key==='pause'&&menu){
 		const wasIntro=menu==='intro'
 		panel()
@@ -262,9 +328,9 @@ function action(key){
 		locate(game)
 		return
 	}
-	if(key==='mute'){toggleAudio();return panel('pause')}
+	if(key==='mute'){toggleAudio();return panel('settings')}
 	if(key==='sounds'){
-		audioReady().then(()=>{if(menu==='pause')panel('sounds')})
+		audioReady().then(()=>{if(menu==='settings')panel('sounds')})
 		return
 	}
 	if(menu==='sounds'&&key==='stopSound')return stopPreview()
@@ -275,17 +341,17 @@ function action(key){
 			$('#clip-count').textContent='Tap reset again to clear imported effects. Original files stay on your device.'
 			return
 		}
-		resetClips().then(()=>{if(menu==='pause')panel('pause')})
-			.catch(()=>{if(menu==='pause')$('#clip-count').textContent='Could not reset stored clips.'})
+		resetClips().then(()=>{if(menu==='settings')panel('settings')})
+			.catch(()=>{if(menu==='settings')$('#clip-count').textContent='Could not reset stored clips.'})
 		return
 	}
 	if(key==='clips'){
 		const input=document.createElement('input')
 		input.type='file';input.multiple=true;input.accept='audio/*'
 		input.onchange=async()=>{
-			if(menu==='pause')$('#clip-count').textContent='Loading sounds…'
+			if(menu==='settings')$('#clip-count').textContent='Loading sounds…'
 			const n=await loadClips(input.files)
-			if(menu==='pause'){
+			if(menu==='settings'){
 				$('#clip-count').dataset.confirm=''
 				$('#clip-count').textContent=n+' of '+input.files.length+' files matched · '+clipStatus()
 			}
@@ -370,7 +436,7 @@ function event(type,a,b,c){
 function controls(){
 	const has=k=>keys.has(k)||[...touch.values()].includes(k)
 	const backward=has('KeyS')||has('ArrowDown'),stop=has('KeyX')
-	return {gas:stop?0:backward?-.55:stick.gas||(has('KeyW')||has('ArrowUp')?1:0),turn:+(has('KeyA')||has('ArrowLeft'))-+(has('KeyD')||has('ArrowRight')),brake:stop,fire:tapFire||has('Space')||has('Digit1'),torp:tapTorp||has('KeyQ')||has('Digit2'),disruptor:tapDisruptor||has('Digit3')||has('KeyV'),steer:stop||backward?null:stick.steer}
+	return {gas:stop?0:backward?-.55:stick.gas||(has('KeyW')||has('ArrowUp')?1:0),turn:+(has('KeyA')||has('ArrowLeft'))-+(has('KeyD')||has('ArrowRight')),brake:stop,fire:tapFire||has('Space')||has('Digit1'),torp:tapTorp||has('KeyQ')||has('Digit2'),disruptor:tapDisruptor||has('Digit3')||has('KeyV'),autoFire,steer:stop||backward?null:stick.steer}
 }
 let firstLaunch=!save.vitals
 function startAudio(){
@@ -387,6 +453,7 @@ function bind(){
 		if(e.repeat||warp)return
 		startAudio()
 		if(e.code==='Escape'||e.code==='KeyP')return action('pause')
+		if(e.code==='F9')return panel(menu==='debug'?'':'debug')
 		const cmd=commands[e.code]
 		if(menu){
 			if(menu===cmd||menu==='hail'&&cmd==='use'||cmd==='log'&&['campaign','side','jobs','record'].includes(menu))panel()
@@ -501,7 +568,9 @@ function bind(){
 		if(menu==='pause'||menu==='title')return false
 		if(menu==='yard')panel('dock')
 		else if(menu==='credits')panel(fromTitle?'title':'pause')
-		else if(menu==='sounds'||menu==='slots')panel('pause')
+		else if(menu==='debug')panel('settings')
+		else if(menu==='sounds')panel('settings')
+		else if(menu==='settings'||menu==='slots')panel('pause')
 		else if(['campaign','side','jobs','record'].includes(menu))panel()
 		else panel(menu?'':'pause')
 		return true

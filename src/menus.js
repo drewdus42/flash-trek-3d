@@ -3,7 +3,7 @@ import {clipStatus,muted,availableClips} from './sound.js'
 import {clipLabel} from './sound-files.js'
 import {requiredCall,episode,objective,options,missionTarget,guidance,leverage} from './operations.js'
 import {payout,assignmentAt,canCommand,clearance,nextCommand,stock,federation,balance,upgradeAt} from './progression.js'
-import {classes,METRES} from './catalog.js'
+import {classes,METRES,yard} from './catalog.js'
 import {defaultShipStats} from './combat-stats.js'
 import {listSlots} from './saves.js'
 import {systems,offer,rank,factions} from './galaxy.js'
@@ -304,27 +304,55 @@ export function panels(name,game,dest,state={}){
 	if(name==='lost')return '<section class="panel">'+heading('Signal lost','Hull breached')+para('Your command, reputation and assignments remain intact.')+actions(b('retry','Return to duty',true))+'</section>'
 	if(name==='pause')return frame(heading('Meridian   /   Flight paused','Flight controls')+
 		(mobile()?
-			row('Steer and thrust','Drag anywhere on left')+row('Reverse · Stop','Hold the labeled buttons')+
-			row('Lock target','Tap ship, Next or Contacts')+row('Zoom','Pinch in space or tap + / −')+
-			row('Fire','Hold phasers or torpedoes')+row('Interact','Use the right target panel')+
-			row('Navigate','Tap radar or map, then select a system')+
-			para('Tap Shield to toggle protection. Hold Stop to brake and cancel autopilot. Select a hull in the shipyard and drag its preview.'):
+			row('Steer and thrust','Drag anywhere on left')+
+			row('Lock target','Tap ship, Next or Contacts')+row('Zoom','Pinch open space')+
+			row('Fire','Hold phasers or torpedoes')+row('Power','Tap SHD / WPN / ENG or drag')+
+			row('Interact','Use the right target panel')+row('Navigate','Tap radar or map, then select a system')+
+			para('Tap Shield to toggle protection. Enable Auto-Fire in Settings to automatically fire on locked hostiles.'):
 			row('Thrust · Reverse · Turn','W / S · A / D')+row('Brake · Zoom','X · Wheel')+
 		row('Select · Contacts · Approach','Tab or click · C · G')+row('Hail or interact · Station · Shields','H or E · F · R')+
 		row('Phasers · Photon torpedo','Space · Q or right click')+
+		row('Power allocation','4 · 5 · 6 or hold MMB')+
 		row('Map · Ship · Missions','M · I · J')+row('Mission action','L'))+
 		sub('Rules of engagement')+para(mobile()?'Tapping a ship locks it without firing. Attacking a friendly costs standing. Hail opponents to negotiate or hold a weapon to fire. Use Approach to close distance.':'Click a friendly to select it. Firing on it costs standing. Click a hostile to fire, or hail it for a truce. Select any destination and use Approach to fly there. A gold marker identifies salvage. Shields recharge after six seconds without a hit.')+
 		(game.storageError?para('Local saving unavailable. Progress lasts for this session.'):'')+
+		actions(b('close','Resume',true),b('settings','Settings'),b('slots','Save / Load'),b('title','Main menu'),b('credits','Credits')))
+	if(name==='settings')return frame(heading('Meridian   /   Preferences','Settings')+
+		sub('Combat')+
+		row('Auto-Fire<br><small>Automatically fires phasers & aligned disruptors at locked hostiles in range</small>',state.autoFire?'ON':'OFF',b('toggle-autofire',state.autoFire?'Disable':'Enable',!state.autoFire))+
 		sub('Audio')+actions(b('mute',muted?'Enable audio':'Mute audio'),b('clips','Load sound clips'))+
 		'<p id="clip-count">'+clipStatus()+'</p>'+
 		para('Select multiple files at once. Original TrekCore filenames are recognized. Imports stay on this device when storage is available.')+
 		actions(b('sounds','Preview sounds'),b('resetClips','Reset imported sounds'))+
-		actions(b('close','Resume',true),b('slots','Save / Load'),b('title','Main menu'),b('credits','Credits')))
+		sub('Developer')+
+		row('Debug & Cheats<br><small>Ship changer, currencies, god mode, teleport and testing tools</small>','',b('debug','Open debug menu'))+
+		actions(b('pause','Back to pause'),b('close','Resume flight',true)))
+	if(name==='debug'){
+		const sorted=yard.slice().sort((a,b)=>{
+			const fa=classes[a][1].split('/')[0],fb=classes[b][1].split('/')[0]
+			return fa.localeCompare(fb)||classes[a][0].localeCompare(classes[b][0])
+		})
+		const shipOpts=sorted.map(id=>'<option value="'+id+'" '+(id===s.ship?'selected':'')+'>'+classes[id][1].split('/')[0]+' · '+classes[id][0]+'</option>').join('')
+		const secOpts=systems.map((sys,i)=>'<option value="'+i+'" '+(i===s.sector?'selected':'')+'>'+sys.name+' ('+sys.region+')</option>').join('')
+		return frame(heading('Developer tools   /   '+classes[s.ship][0],'Debug menu')+
+			sub('Ship changer ('+sorted.length+' ships)')+
+			'<div class="row"><select id="debugShip" class="debug-sel" aria-label="Choose ship">'+shipOpts+'</select>'+b('debug-ship','Switch ship',true)+'</div>'+
+			sub('Instant teleport')+
+			'<div class="row"><select id="debugSector" class="debug-sel" aria-label="Choose sector">'+secOpts+'</select>'+b('debug-warp','Teleport',true)+'</div>'+
+			sub('Currencies & progression')+
+			actions(b('debug-rep-5000','+5,000 REP'),b('debug-rep-50000','+50,000 REP'),b('debug-lat-5000','+5,000 LAT'),b('debug-lat-50000','+50,000 LAT'))+
+			actions(b('debug-unlock','Unlock all ships'),b('debug-max','Max upgrades & perks'))+
+			sub('Combat cheats')+
+			row('God Mode (Invincible)',s.godMode?'ON':'OFF',b('debug-god',s.godMode?'Disable':'Enable',!s.godMode))+
+			row('Infinite Torpedoes',s.infAmmo?'ON':'OFF',b('debug-ammo',s.infAmmo?'Disable':'Enable',!s.infAmmo))+
+			actions(b('debug-repair','Full repair & restock'),b('debug-kill','Destroy all hostiles'))+
+			actions(b('settings','Back to settings'),b('close','Resume flight',true)))
+	}
 	if(name==='sounds')return frame(heading('Audio / Local files','Sound preview')+
-		actions(b('pause','Back'),b('stopSound','Stop'))+
-		(muted?para('Enable audio in the pause menu to listen.'):'')+
+		actions(b('settings','Back'),b('stopSound','Stop'))+
+		(muted?para('Enable audio in Settings to listen.'):'')+
 		availableClips().map(k=>row(clipLabel(k),'',b('listen-'+k,'Play',false,muted))).join('')+
-		actions(b('pause','Back'),b('stopSound','Stop')))
+		actions(b('settings','Back'),b('stopSound','Stop')))
 	if(name==='credits')return frame(heading('Meridian','Model credits')+
 		'<p>Models by Wholock, Crusty Bread, octave767, ReadyRoomArchives, LoganRolphh and other Sketchfab artists. Individual licenses vary. Seven runtime models use simplified meshes and the drydock uses smaller textures. Scale, lighting and materials are adjusted at runtime.</p><div class="actions"><a href="assets/models/wholock/CREDITS.md" target="_blank">Full model credits and source links</a></div>'+
 		(state.fromTitle?actions(b('title','Back to main menu',true)):''))

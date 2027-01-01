@@ -37,8 +37,6 @@ send('pointerup',10,canvas,180,170)
 assert(!pad.classList.set.has('floating'))
 assert.equal(stick.gas,0)
 assert.equal(aims,1)
-send('pointerdown',8,btn('reverse'));send('pointerdown',9,btn('brake'))
-assert.equal(held.get(8),'KeyS');assert.equal(held.get(9),'KeyX')
 reset();assert.equal(held.size,0)
 for(const first of [0,2])for(const releaseFirst of [0,2]){
 	const mouse=(type,button,buttons)=>events[type]({type,button,buttons,pointerId:1,pointerType:'mouse',target:canvas})
