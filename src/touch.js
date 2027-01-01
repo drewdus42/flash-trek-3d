@@ -6,7 +6,7 @@ export function setupTouch(){
 }
 export function bindHelm({pad,stick,held,allowed,unlock,aim,zoom,fire,torpedo}){
 	const points=new Map(),buttons=new Map()
-	const codes={boost:'ShiftLeft',reverse:'KeyS',brake:'KeyX',fire:'Space',torpedo:'KeyQ'}
+	const codes={reverse:'KeyS',brake:'KeyX',fire:'Space',torpedo:'KeyQ'}
 	let pilot=null,spread=0,mouse=null
 	function pressMouse(button){
 		if(button===0){held.set('mouse0','Space');fire()}

@@ -304,12 +304,12 @@ export function panels(name,game,dest,state={}){
 	if(name==='lost')return '<section class="panel">'+heading('Signal lost','Hull breached')+para('Your command, reputation and assignments remain intact.')+actions(b('retry','Return to duty',true))+'</section>'
 	if(name==='pause')return frame(heading('Meridian   /   Flight paused','Flight controls')+
 		(mobile()?
-			row('Steer and thrust','Drag the left stick')+row('Reverse · Stop · Boost','Hold the labeled buttons')+
+			row('Steer and thrust','Drag anywhere on left')+row('Reverse · Stop','Hold the labeled buttons')+
 			row('Lock target','Tap ship, Next or Contacts')+row('Zoom','Pinch in space or tap + / −')+
 			row('Fire','Hold phasers or torpedoes')+row('Interact','Use the right target panel')+
 			row('Navigate','Tap radar or map, then select a system')+
 			para('Tap Shield to toggle protection. Hold Stop to brake and cancel autopilot. Select a hull in the shipyard and drag its preview.'):
-			row('Thrust · Reverse · Turn','W / S · A / D')+row('Boost · Brake · Zoom','Shift · X · Wheel')+
+			row('Thrust · Reverse · Turn','W / S · A / D')+row('Brake · Zoom','X · Wheel')+
 		row('Select · Contacts · Approach','Tab or click · C · G')+row('Hail or interact · Station · Shields','H or E · F · R')+
 		row('Phasers · Photon torpedo','Space · Q or right click')+
 		row('Map · Ship · Missions','M · I · J')+row('Mission action','L'))+

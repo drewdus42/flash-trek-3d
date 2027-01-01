@@ -483,7 +483,7 @@ export class Simulation{
 
 	move(dt,input){
 		const p=this.player,s=this.save
-		let {turn=0,steer,gas=0,brake,boost}=input
+		let {turn=0,steer,gas=0,brake}=input
 		if(turn||gas||steer!=null||brake){this.auto=null;this.formation=false}
 		// Escort orders survive target changes so the captain can fight or hail.
 		if(this.formation&&this.convoy?.departed&&!this.auto){
@@ -496,7 +496,6 @@ export class Simulation{
 			const t=this.auto,d=dist(p,t)-this.safeRange(t)
 			steer=direction(p,t)
 			gas=clamp((d+8)/19,0,1)*Math.max(0,Math.cos(steer-p.angle))
-			if(d>120&&gas>.6)boost=true
 			if(d<2.5){
 				brake=true;this.auto=null;p.vx=p.vz=0
 				this.note(t.name+' · In range')
@@ -504,7 +503,7 @@ export class Simulation{
 		}
 		const handling=classes[s.ship][7]??clamp(this.shipStats.speed/19,.55,1.55),pf=this.powerFactors
 		p.angle+=steer!=null?clamp(wrap(steer-p.angle),-dt*3.8*pf.engineTurn,dt*3.8*pf.engineTurn):turn*dt*1.85*handling*pf.engineTurn
-		const speed=gas*this.shipStats.speed*(boost?1.88:1)*(1+.1*s.drive)*pf.engineSpeed
+		const speed=gas*this.shipStats.speed*1.88*(1+.1*s.drive)*pf.engineSpeed
 		const accel=1-Math.exp(-dt*(brake?5:gas?2.1:1.65))
 		p.vx+=(Math.sin(p.angle)*speed-p.vx)*accel
 		p.vz+=(Math.cos(p.angle)*speed-p.vz)*accel

@@ -14,7 +14,7 @@ A 3D Star Trek space flight, combat, and campaign game built with Three.js.
 ## Controls
 | Key | Action |
 | --- | --- |
-| `W` / `S` · `A` / `D` | Thrust / Reverse · Turn (`Shift` Boost · `X` Brake) |
+| `W` / `S` · `A` / `D` | Thrust / Reverse · Turn (`X` Brake) |
 | `Space` / `Q` / `V` | Phasers / Torpedoes / Disruptors |
 | `4` `5` `6` / `MMB` | Shift power (Shields / Weapons / Engines) |
 | `Tab` / `C` / `G` | Cycle target / Contacts / Approach |

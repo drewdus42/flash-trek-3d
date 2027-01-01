@@ -370,7 +370,7 @@ function event(type,a,b,c){
 function controls(){
 	const has=k=>keys.has(k)||[...touch.values()].includes(k)
 	const backward=has('KeyS')||has('ArrowDown'),stop=has('KeyX')
-	return {gas:stop?0:backward?-.55:stick.gas||(has('KeyW')||has('ArrowUp')?1:0),turn:+(has('KeyA')||has('ArrowLeft'))-+(has('KeyD')||has('ArrowRight')),brake:stop,boost:has('ShiftLeft')||has('ShiftRight'),fire:tapFire||has('Space')||has('Digit1'),torp:tapTorp||has('KeyQ')||has('Digit2'),disruptor:tapDisruptor||has('Digit3')||has('KeyV'),steer:stop||backward?null:stick.steer}
+	return {gas:stop?0:backward?-.55:stick.gas||(has('KeyW')||has('ArrowUp')?1:0),turn:+(has('KeyA')||has('ArrowLeft'))-+(has('KeyD')||has('ArrowRight')),brake:stop,fire:tapFire||has('Space')||has('Digit1'),torp:tapTorp||has('KeyQ')||has('Digit2'),disruptor:tapDisruptor||has('Digit3')||has('KeyV'),steer:stop||backward?null:stick.steer}
 }
 let firstLaunch=!save.vitals
 function startAudio(){
