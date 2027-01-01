@@ -434,6 +434,45 @@ function bind(){
 		renderPowerWheel()
 	})
 	window.addEventListener('mouseup',e=>{if(e.button===1)closeWheel()})
+	let touchWheel=null
+	const powerEl=$('#power')
+	powerEl?.addEventListener('pointerdown',e=>{
+		if(e.pointerType!=='touch'||menu||warp||transferring||!game)return
+		touchWheel={id:e.pointerId,sx:e.clientX,sy:e.clientY,open:false}
+	})
+	window.addEventListener('pointermove',e=>{
+		if(!touchWheel||e.pointerId!==touchWheel.id)return
+		const dx=e.clientX-touchWheel.sx,dy=e.clientY-touchWheel.sy,d=Math.hypot(dx,dy)
+		if(!touchWheel.open){
+			if(d<18)return
+			touchWheel.open=true
+			const x=clamp(touchWheel.sx,112,Math.max(112,innerWidth-112))
+			const y=clamp(touchWheel.sy-70,112,Math.max(112,innerHeight-112))
+			wheel={x,y,dir:null,step:0}
+			const el=$('#powerWheel')
+			el.style.left=x+'px';el.style.top=y+'px';el.hidden=false
+			renderPowerWheel()
+		}
+		if(!wheel)return
+		const wdx=e.clientX-wheel.x,wdy=e.clientY-wheel.y,wd=Math.hypot(wdx,wdy)
+		if(wd<18){wheel.dir=null;wheel.step=0;renderPowerWheel();return}
+		const a=Math.atan2(wdy,wdx)
+		const dir=a>=-5*Math.PI/6&&a<-Math.PI/6?'s':a>=-Math.PI/6&&a<Math.PI/2?'w':'e'
+		const step=wd>=72?2:wd>=26?1:0
+		if(dir!==wheel.dir){
+			wheel.dir=dir;wheel.step=step
+			if(step>=1)game.shiftPower(dir)
+		}else if(step>wheel.step){
+			wheel.step=step
+			game.shiftPower(dir)
+		}
+		renderPowerWheel()
+	})
+	for(const ev of ['pointerup','pointercancel']){
+		window.addEventListener(ev,e=>{
+			if(touchWheel&&e.pointerId===touchWheel.id){touchWheel=null;closeWheel()}
+		})
+	}
 	document.addEventListener('contextmenu',e=>e.preventDefault())
 	document.addEventListener('click',e=>{
 		const cmd=e.target.closest('[data-action]')?.dataset.action

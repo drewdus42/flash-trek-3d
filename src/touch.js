@@ -21,9 +21,30 @@ export function bindHelm({pad,stick,held,allowed,unlock,aim,zoom,fire,torpedo}){
 	})
 	window.addEventListener('mouseup',e=>held.delete('mouse'+e.button))
 	const knob=pad.firstElementChild||document.querySelector('#stick div')
+	let origin=null
+	function placePad(cx,cy){
+		const r=pad.getBoundingClientRect?.()||{width:100,height:100}
+		const hw=(r.width||100)/2,hh=(r.height||100)/2
+		const w=window.innerWidth||900,h=window.innerHeight||600
+		const x=Math.max(hw+8,Math.min(w-hw-8,cx)),y=Math.max(hh+8,Math.min(h-hh-8,cy))
+		origin={x,y,range:Math.min(r.width||100,r.height||100)*.31}
+		if(pad.style){
+			pad.style.left=(x-hw)+'px'
+			pad.style.top=(y-hh)+'px'
+			pad.style.bottom='auto'
+		}
+		pad.classList?.add('floating')
+	}
+	function clearPad(){
+		origin=null
+		if(pad.style){pad.style.left='';pad.style.top='';pad.style.bottom=''}
+		pad.classList?.remove('floating')
+	}
 	function steer(e){
-		const r=pad.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2
-		const range=Math.min(r.width,r.height)*.31,d=Math.hypot(dx,dy)
+		const r=origin?null:pad.getBoundingClientRect()
+		const cx=origin?origin.x:r.left+r.width/2,cy=origin?origin.y:r.top+r.height/2
+		const dx=e.clientX-cx,dy=e.clientY-cy
+		const range=origin?origin.range:Math.min(r.width,r.height)*.31,d=Math.hypot(dx,dy)
 		const amount=Math.min(1,d/range)
 		stick.steer=amount<.12?null:Math.atan2(dx,dy/.81)
 		stick.gas=Math.max(0,(amount-.12)/.88)
@@ -40,7 +61,7 @@ export function bindHelm({pad,stick,held,allowed,unlock,aim,zoom,fire,torpedo}){
 			mouse=null;held.delete('mouse0');held.delete('mouse2')
 		}
 		if(id===pilot){
-			pilot=null;stick.gas=0;stick.steer=null;knob.style.transform=''
+			pilot=null;stick.gas=0;stick.steer=null;knob.style.transform='';clearPad()
 		}
 		const button=buttons.get(id)
 		buttons.delete(id)
@@ -53,7 +74,7 @@ export function bindHelm({pad,stick,held,allowed,unlock,aim,zoom,fire,torpedo}){
 			aim(e,false)
 	}
 	function reset(){
-		pilot=mouse=null;stick.steer=null;stick.gas=0;knob.style.transform=''
+		pilot=mouse=null;stick.steer=null;stick.gas=0;knob.style.transform='';clearPad()
 		for(const b of buttons.values())b.classList.remove('held')
 		points.clear();buttons.clear();held.clear();spread=0
 	}
@@ -64,7 +85,7 @@ export function bindHelm({pad,stick,held,allowed,unlock,aim,zoom,fire,torpedo}){
 		const id=e.pointerId,button=e.target.closest('[data-action]'),cmd=button?.dataset.action
 		if(e.target.closest('#stick')){
 			if(pilot!=null)return
-			pilot=id;pad.setPointerCapture(id);steer(e);return
+			pilot=id;origin=null;pad.setPointerCapture(id);pad.classList?.add('floating');steer(e);return
 		}
 		if(codes[cmd]){
 			button.setPointerCapture(id)
@@ -83,9 +104,11 @@ export function bindHelm({pad,stick,held,allowed,unlock,aim,zoom,fire,torpedo}){
 			return
 		}
 		e.target.setPointerCapture(id)
-		points.set(id,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,tap:true})
+		const leftSide=e.clientX<(window.innerWidth||900)*.48
+		points.set(id,{x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,tap:true,leftSide})
 		if(points.size>=2){
-			for(const p of points.values())p.tap=false
+			if(pilot!=null&&origin){pilot=null;stick.gas=0;stick.steer=null;knob.style.transform='';clearPad()}
+			for(const p of points.values()){p.tap=false;p.leftSide=false}
 			spread=gap()
 		}
 	})
@@ -95,7 +118,13 @@ export function bindHelm({pad,stick,held,allowed,unlock,aim,zoom,fire,torpedo}){
 		const p=points.get(e.pointerId)
 		if(!p)return
 		p.x=e.clientX;p.y=e.clientY
-		if(Math.hypot(p.x-p.startX,p.y-p.startY)>12)p.tap=false
+		const moved=Math.hypot(p.x-p.startX,p.y-p.startY)
+		if(moved>12)p.tap=false
+		if(points.size===1&&p.leftSide&&pilot===null&&moved>8){
+			p.tap=false;pilot=e.pointerId
+			placePad(p.startX,p.startY)
+			steer(e);return
+		}
 		if(points.size===2){
 			const next=gap()
 			if(spread>12&&next>12)zoom(next/spread)

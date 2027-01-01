@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {bindHelm} from '../src/touch.js'
 const events={},canvas={id:'world',setPointerCapture(){},closest(){return null}}
 globalThis.window=globalThis.document={addEventListener:(kind,fn)=>events[kind]=fn}
-const pad={firstElementChild:{style:{}},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),setPointerCapture(){},closest:q=>q==='#stick'?pad:null}
+const pad={firstElementChild:{style:{}},style:{},classList:{set:new Set(),add(c){this.set.add(c)},remove(c){this.set.delete(c)}},getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),setPointerCapture(){},closest:q=>q==='#stick'?pad:null}
 const btn=action=>({dataset:{action},classList:{add(){},remove(){}},setPointerCapture(){},closest(q){return q==='[data-action]'?this:null}})
 let shots=0,torps=0,aims=0,magnification=1
 const held=new Map(),stick={}
@@ -26,6 +26,17 @@ send('pointerdown',5,canvas,50,100);send('pointerdown',6,canvas,150,100)
 send('pointermove',6,canvas,250,100);send('pointerup',6,canvas,250,100);send('pointerup',5,canvas,50,100)
 assert.equal(magnification,2);assert.equal(aims,0)
 send('pointerdown',7,canvas,50,100);send('pointerup',7,canvas,50,100)
+assert.equal(aims,1)
+// Floating left-side joystick: dragging on the left side spawns #stick under finger and steers.
+send('pointerdown',10,canvas,180,220)
+send('pointermove',10,canvas,180,170)
+assert(pad.classList.set.has('floating'))
+assert.equal(pad.style.left,'130px')
+assert.equal(pad.style.top,'170px')
+assert(stick.gas>0.9)
+send('pointerup',10,canvas,180,170)
+assert(!pad.classList.set.has('floating'))
+assert.equal(stick.gas,0)
 assert.equal(aims,1)
 send('pointerdown',8,btn('reverse'));send('pointerdown',9,btn('brake'))
 assert.equal(held.get(8),'KeyS');assert.equal(held.get(9),'KeyX')
