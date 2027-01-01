@@ -23,12 +23,20 @@ export const soldAt=(sector,id)=>!removedShips.has(id)&&(stationShips[sector]?.i
 export const portsFor=id=>Object.keys(stationShips).map(Number).filter(sec=>soldAt(sec,id))
 export const stock=s=>yard.filter(id=>s.owned.includes(id)||soldAt(s.sector,id))
 export const balance=(s,id)=>federation(id)?s.reputation:s.latinum
-export const canCommand=(s,id)=>yard.includes(id)&&(s.owned.includes(id)||balance(s,id)>=clearance[id])
+export const shipPrice=(s,id)=>{
+	const base=clearance[id]
+	if(!federation(id)&&s?.sector===0&&s?.act1?.flags?.act1_bribed_vell)return Math.round(base*.9)
+	return base
+}
+export const canCommand=(s,id)=>{
+	if(id===8&&s?.act1?.flags?.meridian_refit&&!s?.act1?.flags?.meridian_unlocked)return false
+	return yard.includes(id)&&(s.owned.includes(id)||balance(s,id)>=shipPrice(s,id))
+}
 export const canTransfer=(s,id)=>canCommand(s,id)&&(s.owned.includes(id)||soldAt(s.sector,id))
 export function commission(s,id){
 	if(!canTransfer(s,id))return false
 	if(!s.owned.includes(id)){
-		if(!federation(id))s.latinum-=clearance[id]
+		if(!federation(id))s.latinum-=shipPrice(s,id)
 		s.owned.push(id)
 	}
 	s.ship=id

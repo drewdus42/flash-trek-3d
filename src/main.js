@@ -1,5 +1,7 @@
 import {setupTouch,bindHelm,mobile} from './touch.js'
-import {objective,track,advance,locate,pulse,retry,missionTarget} from './operations.js'
+import {campaign,objective,missionTarget,onDialogDone,onInteract,retryCheckpoint} from './operations.js'
+import {createDialog} from './dialog.js'
+import {scripts} from './episodes.js'
 import {showroom} from './showroom.js'
 import * as T from 'three'
 import {unlock,sound,loadClips,toggleAudio,clipStatus,resetClips,audioReady,previewClip,stopPreview,flightAudio} from './sound.js'
@@ -40,6 +42,7 @@ let menu='',warp=0,course,destination,game,view,zoom=1,clock=0,last=0,bank=0
 let confirmDelete=null,confirmNew=null,slotsFull=false,fromTitle=false
 let autoFire=false
 try{autoFire=localStorage.getItem('meridian.autofire')==='1'}catch{}
+const dialog=createDialog({})
 const preview=showroom(canvas=>new T.WebGLRenderer({canvas,antialias:true,alpha:true}),()=>game)
 const keys=new Set(),stick={gas:0},touch=new Map()
 let tapTorp=false,tapFire=false,tapDisruptor=false,resetHelm=()=>{}
@@ -71,6 +74,7 @@ function panel(name='',keepConfirm=false){
 	$('#menu').classList.toggle('docking',name==='dock')
 	$('#notice').textContent=''
 	if(name||warp)$('#commBanner').hidden=true
+	if(name==='title')dialog.clear()
 	if(name)$('#menu').innerHTML=panels(name,game,destination,{activeSlot,confirmDelete,confirmNew,slotsFull,fromTitle,autoFire})
 	if(name==='settings')audioReady().then(()=>{
 		if(menu==='settings'&&!$('#clip-count').dataset?.confirm)$('#clip-count').textContent=clipStatus()
@@ -97,7 +101,7 @@ async function activateSlot(slotIndex,fresh=false){
 		zoom=1;bank=0;warp=0;clock=0;checkpoint=0
 		firstLaunch=fresh||!save.vitals
 		fromTitle=false
-		panel(fresh?'intro':'')
+		panel('')
 		if(fresh)sound('spawn')
 	}catch(error){
 		console.error(error)
@@ -110,6 +114,7 @@ async function activateSlot(slotIndex,fresh=false){
 function interact(){
 	const t=game.target
 	if(!t)return
+	if(onInteract(game,t))return
 	if(!t.kind){game.hail();sound('hail');return panel('hail')}
 	if(t.kind==='mine'){
 		if(dist(t,game.player)>28)return game.approach(t)
@@ -118,7 +123,7 @@ function interact(){
 		else tapDisruptor=true
 		return
 	}
-	if(t.field==='hunt')return pulse(game)
+	if(t.field==='hunt')return
 	if(t.kind==='beacon'&&t.field!=='strike'&&dist(t,game.player)<=20){
 		game.beginScan(t);return
 	}
@@ -301,9 +306,7 @@ function action(key){
 		game.store();panel('debug');notify('Sector hostiles cleared');return
 	}
 	if(key==='close'||key==='pause'&&menu){
-		const wasIntro=menu==='intro'
 		panel()
-		if(wasIntro){game.transmit('neris','Hold Deep Space 9','Meridian, take the lead raider. We have lifeboats in the launch tubes. Keep this channel clear.')}
 		return
 	}
 	if(key==='cycle'){game.cycle();return}
@@ -315,29 +318,18 @@ function action(key){
 	}
 	if(['campaign','side','record','jobs'].includes(key))return panel(key)
 	if(['ship','pause','log','contacts','ending'].includes(key))return panel(menu===key?'':key)
-	if(key.startsWith('channel-')&&save.voyage.inbox.includes(id)){
-		game.channel=id;return panel('channel')
-	}
-	if(key.startsWith('path-')||key==='pausepath'){
-		track(game,key==='pausepath'?-1:id);return panel('log')
-	}
-	if(key==='regroup'){retry(game);return panel('log')}
-	if(key.startsWith('decide-')){
-		if(advance(game,'choice',id))return panel('decision')
-		return
-	}
 	if(key==='locate'){
 		const o=objective(save)
-		if(!o||o.kind==='support'||save.voyage.records[save.voyage.active].failed)return panel('log')
+		if(!o)return panel('log')
 		if(o.sector!==save.sector)return action('sector-'+o.sector)
 		const t=missionTarget(game)
 		panel()
 		if(!t)return panel('log')
-		if(t.field==='hunt')return pulse(game)
-		if(t.kind==='mine'&&dist(t,p)<=28||t.kind==='world'&&dist(t,p)<=t.radius+20||t.kind==='beacon'&&t.field!=='strike'&&dist(t,p)<=20){
+		if(t.disabled&&dist(t,p)<=22||t.kind==='pod'&&t.boardable&&dist(t,p)<=28){
 			game.select(t);return interact()
 		}
-		locate(game)
+		if(t.kind==='station'&&game.nearDock)return action('dock')
+		game.approach(t)
 		return
 	}
 	if(key==='mute'){toggleAudio();return panel('settings')}
@@ -423,7 +415,9 @@ function action(key){
 	}
 	if(key.startsWith('sector-')){destination=id;return panel('chart')}
 	if(key==='retry'){
-		retry(game)
+		if(retryCheckpoint(game)){
+			panel();sound('spawn');return
+		}
 		delete save.vitals
 		game=new Simulation(save,event)
 		view.reset();game.store();panel();sound('spawn');return
@@ -434,6 +428,21 @@ function action(key){
 	if(menu==='dock'||menu==='yard'&&key.startsWith('fly-'))stationAction(key,id)
 }
 function event(type,a,b,c){
+	if(type==='dialog'){
+		const lines=scripts[a?.id]
+		if(lines&&lines.length)dialog.show(lines,{blocking:!!a.blocking,onDone:()=>onDialogDone(game,a.next||a.id)})
+		return
+	}
+	if(type==='choice'){
+		if(a?.line&&a?.choices)dialog.showChoice(a.line,a.choices)
+		return
+	}
+	if(type==='swapShip'){
+		loadShips([a]).then(()=>{
+			view.reset();unloadOthers(shipIds(game));sound('spawn')
+		}).catch(err=>console.error(err))
+		return
+	}
 	if(type==='hail'||/Cloak$|Reveal$/.test(type))return sound(type)
 	if(type==='ending')return panel('ending')
 	if(type==='save')return persist()
@@ -447,6 +456,7 @@ function event(type,a,b,c){
 	view.effect(type,a,b,c)
 }
 function controls(){
+	if(game?.cutscene?.controlsLocked||dialog.blocking)return {gas:0,turn:0,brake:true,fire:false,torp:false,disruptor:false,autoFire:false,steer:null}
 	const has=k=>keys.has(k)||[...touch.values()].includes(k)
 	const backward=has('KeyS')||has('ArrowDown'),stop=has('KeyX')
 	return {gas:stop?0:backward?-.55:stick.gas||(has('KeyW')||has('ArrowUp')?1:0),turn:+(has('KeyA')||has('ArrowLeft'))-+(has('KeyD')||has('ArrowRight')),brake:stop,fire:tapFire||has('Space')||has('Digit1'),torp:tapTorp||has('KeyQ')||has('Digit2'),disruptor:tapDisruptor||has('Digit3')||has('KeyV'),autoFire,steer:stop||backward?null:stick.steer}
@@ -473,6 +483,11 @@ function bind(){
 			if(e.code==='Enter'&&menu==='chart')action('warp')
 			return
 		}
+		if(dialog.blocking&&(e.code==='Enter'||e.code==='Space')){
+			if(!dialog.hasChoices)dialog.next()
+			return
+		}
+		if(dialog.blocking)return
 		if(e.code==='Tab')game.cycle()
 		if(e.code==='KeyQ'||e.code==='Digit2')tapTorp=true
 		if(e.code==='Space'||e.code==='Digit1')tapFire=true
@@ -546,6 +561,11 @@ function bind(){
 	}
 	document.addEventListener('contextmenu',e=>e.preventDefault())
 	document.addEventListener('click',e=>{
+		const dlg=e.target.closest('[data-dlg]')?.dataset.dlg
+		if(dlg==='next'){dialog.next();return}
+		if(dlg==='skip'){dialog.skip();return}
+		const ch=e.target.closest('[data-dlg-choice]')?.dataset.dlgChoice
+		if(ch!=null){dialog.choose(Number(ch));return}
 		const cmd=e.target.closest('[data-action]')?.dataset.action
 		if(cmd)action(cmd)
 	})

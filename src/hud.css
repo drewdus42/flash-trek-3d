@@ -515,3 +515,39 @@ header{gap:6px}header small{letter-spacing:1px}
 	.act-bar,.choice-grid{grid-template-columns:1fr}
 }
 
+/* Red Alert, Bomb-Run HUD, Dialog System & Tutorial Pulse */
+#redAlert{position:fixed;inset:0;pointer-events:none;z-index:2;border:3px solid rgba(255,60,48,.55);box-shadow:inset 0 0 90px rgba(255,40,30,.28);animation:redPulse 1.4s ease-in-out infinite alternate}
+@keyframes redPulse{from{opacity:.45}to{opacity:1}}
+
+#bombHud{position:absolute;left:50%;top:calc(var(--pad) + 8px);transform:translateX(-50%);z-index:12;width:min(320px,76vw);padding:8px 14px;background:rgba(36,8,8,.92);border:1px solid #ff5c4d;border-left:4px solid #ff3b30;box-shadow:0 8px 28px #000c;pointer-events:none}
+#bombHud small{display:block;font-size:10px;letter-spacing:1.6px;color:#ff9e96;margin-bottom:5px}
+#bombHud b{color:#fff}
+.bomb-rail{height:6px;background:rgba(255,92,77,.2);overflow:hidden}
+.bomb-rail i{display:block;height:100%;background:linear-gradient(90deg,#ff9a3c,#ff3b30);transition:width .15s}
+
+#dialogBox{position:fixed;left:50%;bottom:calc(var(--pad) + var(--unit) + 28px);transform:translateX(-50%);z-index:30;width:min(640px,calc(100vw - 24px));display:grid;grid-template-columns:auto 1fr;gap:12px 14px;padding:14px 16px;background:linear-gradient(135deg,#09192bf5,#040b15fa);border:1px solid var(--dlg-color,#87e3ff);border-left:4px solid var(--dlg-color,#87e3ff);box-shadow:0 16px 48px #000d,0 0 24px color-mix(in srgb,var(--dlg-color,#87e3ff) 22%,transparent);pointer-events:auto;backdrop-filter:blur(6px)}
+#dialogBox.toast{bottom:auto;top:calc(var(--pad) + 10px);pointer-events:none;width:min(540px,calc(100vw - 28px));padding:10px 14px;z-index:16}
+#dialogBox.alert{--dlg-color:#ff6352;border-color:#ff6352;border-left-color:#ff6352}
+#dlgPortrait{width:48px;height:48px;border-radius:4px;background:color-mix(in srgb,var(--dlg-color,#87e3ff) 22%,#040d18);border:1px solid var(--dlg-color,#87e3ff);color:#fff;font-weight:800;font-size:15px;letter-spacing:1.2px;display:grid;place-items:center}
+#dialogBox.toast #dlgPortrait{width:38px;height:38px;font-size:12px}
+.dlg-body{min-width:0}
+#dlgMeta{display:block;font-size:10px;letter-spacing:1.6px;color:var(--dlg-color,#87e3ff);margin-bottom:2px}
+#dlgTitle{display:block;font-size:12px;letter-spacing:.7px;text-transform:uppercase;color:#fff;margin-bottom:4px}
+#dlgText{margin:0;font-size:14px;line-height:1.48;color:#e8f6ff}
+#dialogBox.toast #dlgText{font-size:12.5px;line-height:1.4}
+#dlgActions{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#dlgActions:empty{display:none}
+#dlgActions button{padding:9px 14px;font-size:11px;display:inline-flex;flex-direction:column;align-items:center;gap:2px}
+#dlgActions button small{font-size:9px;letter-spacing:.4px;text-transform:none;opacity:.85;color:inherit}
+#dlgActions .dlg-skip{background:transparent;border-color:#6abae044;color:#9fc4dc}
+
+.hud-pulse{animation:hudPulse 1.1s ease-in-out infinite alternate!important;border-color:var(--yellow)!important}
+@keyframes hudPulse{from{box-shadow:0 0 0 0 rgba(255,204,116,.15)}to{box-shadow:0 0 18px 3px rgba(255,204,116,.75)}}
+
+@media(max-width:650px){
+	#dialogBox{bottom:calc(var(--unit) + 64px);padding:11px 12px;gap:8px 10px}
+	#dlgPortrait{width:38px;height:38px;font-size:12px}
+	#dlgText{font-size:13px}
+	#dialogBox.toast{top:auto;bottom:calc(var(--unit) + 112px)}
+}
+

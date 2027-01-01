@@ -1,486 +1,558 @@
-import {episodes,calls,anomaly} from './episodes.js'
+// Prologue (The Academy Exchange) + Act 1 (The Sleeper Trail) mission engine.
+// Features: cutscene state, staged subsystem locks, Beat 4A checkpoint, cloak dissolve,
+// reusable Disable & Board (<=30% hull + 2s grace), bomb_run AI, and boss dampener pulse.
 import {systems} from './galaxy.js'
 import {defaultShipStats} from './combat-stats.js'
+import {CAST_SHIPS,missionSectorNames} from './story.js'
+import {scripts,missionDefs} from './episodes.js'
 import {classes} from './catalog.js'
 
-const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
-const side=id=>id>0&&id<=calls.length
-const rift=id=>id>calls.length
-const riftId=sector=>calls.length+1+sector
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+const mkShip=(type,x,z,serial,opts={})=>{
+	const st=defaultShipStats(type)
+	const max=opts.max??st.hull,sh=opts.shield??st.shield
+	return {
+		type,x,z,serial,angle:opts.angle??0,hit:0,operation:true,
+		name:opts.name||classes[type][0],captain:opts.captain||'Unknown',
+		hostile:!!opts.hostile,faction:opts.faction??4,
+		hp:max,max,shield:sh,limit:sh,ammo:st.torpedoCapacity,
+		cool:opts.cool??2,torpCd:opts.torpCd??4,delay:0,sign:serial%2?-1:1,
+		cloakAlpha:opts.cloakAlpha??1,cloakTarget:opts.cloakTarget??1,
+		invulnerable:!!opts.invulnerable,retreating:false,
+		allowDisable:!!opts.allowDisable,disableThreshold:opts.disableThreshold??0.3,
+		disabled:false,grace:0,behavior:opts.behavior||'',
+		onHullPct:opts.onHullPct??null,phaseTriggered:false,
+		boss:!!opts.boss,isVorn:!!opts.isVorn,isEscort:!!opts.isEscort
+	}
+}
+
 export function campaign(s){
-	if(!s.voyage){
-		s.voyage={active:0,records:{0:{step:0}},flags:{},decisions:[],inbox:[],samples:{},rescued:0}
+	if(!s.act1){
+		s.act1={
+			stage:'p_beat1', // p_beat1..p_beat5 -> m1_1..m1_5 -> done
+			step:0,
+			flags:{
+				act1_bribed_vell:false,
+				act1_captured_tanker:false,
+				act1_complete:false,
+				meridian_refit:false,
+				crucible_open:false,
+				andorian_goodwill:false
+			},
+			checkpoint:null,
+			choiceDone:{},
+			warps:0
+		}
 		s.chapter=0
-		s.ending=s.epilogue=''
 	}
-	return s.voyage
+	return s.act1
 }
-export function episode(s,id=s.voyage.active){
-	if(id===0)return episodes[s.chapter]
-	if(side(id))return calls[id-1]
-	if(rift(id)){
-		const sector=id-calls.length-1
-		return anomaly(sector,s.voyage.samples[sector]||0)
-	}
+
+export function currentMission(s){
+	const a=campaign(s)
+	if(a.stage.startsWith('p_'))return missionDefs[0]
+	const idx=['m1_1','m1_2','m1_3','m1_4','m1_5'].indexOf(a.stage)
+	return idx>=0?missionDefs[idx+1]:null
 }
-const state=s=>s.voyage.records[s.voyage.active]
-function resolve(s,step){
-	if(step?.routes)return step.routes[s.voyage.flags.home??0]
-	if(step?.flag)return s.voyage.flags[step.flag]?step.yes:step.no
-	return step
+
+export function objective(s){
+	const m=currentMission(s)
+	if(!m)return null
+	const a=campaign(s)
+	let sector=m.sector
+	if(a.stage==='p_beat5')sector=4 // Sol
+	return {...m,sector,stage:a.stage}
 }
-export function requiredCall(s){
-	const v=s.voyage
-	const id=resolve(s,episodes[s.chapter]?.steps[v.records[0].step])?.requires
-	return id&&!v.records[id]?.done?id:null
-}
-export function objective(s,id=s.voyage.active){
-	const rec=s.voyage.records[id]
-	if(!rec||rec.done)return null
-	const step=resolve(s,episode(s,id)?.steps[rec.step])
-	if(id===0&&requiredCall(s)){
-		const e=calls[step.requires-1]
-		return {kind:'support',sector:e.sector,title:e.title,brief:e.summary,requires:step.requires}
-	}
-	return step
-}
-export function options(s){
-	const o=objective(s)
-	if(o?.kind!=='choice')return []
-	const f=s.voyage.flags
-	return o.key==='home'&&(f.accord!==0||f.voice!==0)?o.options.slice(0,2):o.options
-}
-// Evidence and allies can break specific attack orders even at full hull.
-export function leverage(s,t){
-	if(!t?.hostile||!t.operation||s.voyage.active!==0)return null
-	const f=s.voyage.flags
-	if(s.chapter===7&&t.type===44&&f.cloak===1)return ['Transmit Sella’s clearance','We have no quarrel with the Senate. Authenticate that seal and we will leave the treaty ship alone.']
-	if(s.chapter===14&&t.type===11&&f.accord===0)return ['Send the ceasefire code','We were told the treaty talks failed. If you have the countersign from Khitomer, send it now.']
-	if(s.chapter===15&&t.type===12&&f.voice===0)return ['Open the passenger channel','Venn said those ships were carrying weapons. Put their captain on this channel. If I see civilians, I will withdraw.']
-	return null
-}
-export function reinforcements(s){
-	const v=s.voyage,f=v.flags
-	if(v.active!==0)return []
-	switch(s.chapter){
-		case 7:return f.ice===0?[10]:[]
-		case 14:return f.annex===0?[29]:[]
-		case 15:return [...(f.roll===0?[14]:[]),...(f.annex===1?[31]:[])]
-		default:return []
-	}
-}
-// Load every type that can enter the scene without a warp, including inbox switches.
-export function missionShipIds(s){
-	const ids=new Set()
-	function collect(o){
-		if(o.routes){o.routes.forEach(collect);return}
-		if(o.flag){collect(o.yes);collect(o.no);return}
-		if(o.sector!==s.sector)return
-		for(const id of [o.ship,o.type,...(o.waves||[]).flat()])if(id!=null)ids.add(id)
-	}
-	// Only follow consecutive local orders. Warp loads the next sector's assets.
-	const v=s.voyage
-	for(let chapter=s.chapter;chapter<episodes.length;chapter++){
-		const steps=episodes[chapter].steps.slice(chapter===s.chapter?v.records[0].step:0)
-		let leaves=false
-		for(const step of steps){
-			if(resolve(s,step).sector!==s.sector){leaves=true;break}
-			collect(step)
-		}
-		if(leaves)break
-	}
-	for(const [i,e] of calls.entries())if(!v.records[i+1]?.done)e.steps.forEach(collect)
-	if(s.sector===12&&s.chapter===7)ids.add(10)
-	if(s.sector===0&&s.chapter===14)ids.add(29)
-	if(s.sector===13&&s.chapter===15){ids.add(14);ids.add(31)}
-	return [...ids]
-}
-const fleets={5:4,6:4,7:2,11:4,12:5,14:1,16:2,17:7,43:4,44:5}
-const names={28:'USS Tern',4:'USS Solace',10:'IGV Kumari',13:'VSS Talan',14:'Bajoran tender',16:'CDS Vetar',29:'USS Accord',31:'USS Peregrine',33:'USS Sanctuary',43:'Khar’s Oath'}
-function ship(type,x,z,serial,hostile=false){
-	const st=defaultShipStats(type),faction=fleets[type]??0
-	const hp=hostile?st.hull:Math.max(185,st.hull),shield=hostile?st.shield:Math.max(105,st.shield)
-	const captain=hostile?['Tal','Rusk','Kesh','Var','Rell'][serial%5]:({4:'Rin Vos',10:'Tarel',14:'Mira Tor',16:'Vetar',43:'Korath'}[type]||'A. Chen')
-	return {type,x,z,serial,hostile,faction,captain,operation:true,angle:0,hit:0,sign:serial%2?-1:1,
-		hp,max:hp,shield,limit:shield,ammo:st.torpedoCapacity,cool:2,torpCd:4,delay:0,
-		name:hostile?classes[type][0]+' · '+captain:names[type]||classes[type][0]}
-}
-const token=(x,z,name,kind='beacon')=>({operation:true,x,z,name,kind,hit:0,angle:0})
-const live=f=>f.actors.filter(t=>t.hostile&&t.hp>0)
-function detach(g){
-	for(const k of ['allies','enemies','drops'])g[k]=g[k].filter(t=>!t.operation)
-	g.shots=g.shots.filter(t=>!t.target?.operation&&!t.shooter?.operation)
-	if(g.auto?.operation)g.auto=null
-	if(g.target?.operation)g.select(g.enemies[0]||g.port||g.bodies[0])
-	g.convoy=g.marker=g.field=null
-	g.scanTime=0
-	g.scanning=false
-	g.formation=false
-}
-function createField(s,o){
-	const v=s.voyage,a=(s.sector*2.37+state(s).step*1.78+v.active*.82+s.chapter*.46)
-	// Keep escorts on a clear lateral lane. The fixed port and its collision
-	// envelope occupy the equatorial belt, even in occupied systems.
-	const lane=o.kind==='escort'
-	const x=lane?(s.sector%2?-185:185):Math.round(180*Math.sin(a))
-	const z=lane?(s.sector%3?174:-180):Math.round(208*Math.cos(a))
-	const f={x,z,actors:[],marks:[],wave:0,next:0,progress:0,scan:0,clock:0,lock:0,
-		left:(o.seconds||0)+(v.flags.voice===1?25:0)+(v.flags.race===1?15:0)}
-	if(o.ship){
-		const escort=o.kind==='escort'
-		const t=ship(o.ship,x,z,20)
-		t.protect=true
-		if(v.active===0&&s.chapter===15&&o.ship===14){t.name='Kestrel';t.captain='Mira Tor'}
-		if(v.active===0&&s.chapter===2){t.name='CDS Archivist';t.captain='Daro'}
-		if(v.flags.accord===1)t.limit+=55
-		if(v.flags.letter===0)t.limit+=15
-		if(v.flags.song===1)t.limit+=15
-		t.shield=t.limit
-		f.actors.push(t)
-		if(escort)f.exit={x:-x*.72,z}
-	}
-	if(o.kind==='scan'||o.kind==='mines'||o.kind==='rescue'){
-		for(let i=0;i<o.count;i++){
-			const phi=a+i*6.283/o.count,r=o.kind==='rescue'?50:76
-			const mark=token(x+Math.sin(phi)*r,z+Math.cos(phi)*r,
-				(o.kind==='rescue'?'Escape pod':o.kind==='mines'?'Proximity mine':'Sensor node')+' '+(i+1),o.kind==='rescue'?'pod':'beacon')
-			if(o.kind==='mines')Object.assign(mark,{kind:'mine',hostile:true,hp:4,max:4,shield:0,limit:1})
-			mark.field=o.field
-			f.marks.push(mark)
-		}
-	}
-	if(o.kind==='hunt'||o.kind==='strike'){
-		const t=token(x,z,o.kind==='hunt'?'Cloak distortion':'Intercept point')
-		t.field=o.kind
-		f.marks.push(t)
-	}
-	return f
-}
-export function setup(g){
-	detach(g)
-	const s=g.save,o=objective(s)
-	if(g.incomingSector!==s.sector){g.incomingAt=0;g.incomingSector=s.sector}
-	const needed=requiredCall(s)
-	if(needed&&!s.voyage.inbox.includes(needed))s.voyage.inbox.push(needed)
-	if(!o||o.kind==='support'||o.sector!==s.sector||state(s).failed)return
-	const f=g.field=state(s).field??=createField(s,o)
-	for(const t of f.actors)if(t.hp>0&&!t.hidden){
-		if(t.protect)g.convoy=t
-		;(t.hostile?g.enemies:g.allies).push(t)
-	}
-	g.drops.push(...f.marks)
-	g.marker=f.marks[0]
-	g.scanTime=f.scan*2
-	g.formation=!!g.convoy?.departed
-}
-export function track(g,id){
-	const s=g.save,v=s.voyage
-	if(id!==0&&id!==-1&&!v.inbox.includes(id)||v.records[id]?.done)return
-	v.active=id
-	if(id>=0)v.records[id]??={step:0}
-	g.auto=null
-	setup(g)
-	g.store()
-}
-export function retry(g){
-	if(!g.field&&!state(g.save)?.failed)return
-	const rec=state(g.save)
-	delete rec.failed
-	delete rec.field
-	setup(g)
-	g.store()
-}
-function fail(g,message){
-	const rec=state(g.save)
-	rec.failed=message
-	detach(g)
-	g.log(message)
-	g.transmit('shah','Objective lost · Open Log to retry',message+' We can regroup at the start of this objective.')
-	g.store()
-}
+
 export function missionTarget(g){
-	const s=g.save,o=objective(s),f=g.field
-	if(!f)return null
-	if(o.kind==='away')return g.bodies[o.param]
-	if(o.kind==='siege')return g.enemies.find(t=>t.raider)
-	if(f.marks.length)return [...f.marks].sort((a,b)=>distance(a,g.player)-distance(b,g.player))[0]
-	return live(f).find(t=>!t.hidden)||g.convoy
-}
-export function locate(g){
-	const t=missionTarget(g)
-	if(!t)return
-	g.engaged=true
-	g.select(t)
-	if(t.kind==='beacon'&&objective(g.save).kind==='scan'&&distance(t,g.player)<=20)return g.beginScan(t)
-	if(t===g.convoy&&objective(g.save).kind==='escort'&&distance(t,g.player)<50){g.hail();return}
-	g.approach(t)
-}
-function conclusion(s){
-	const v=s.voyage,f=v.flags
-	s.ending=['The long line','Passengers first','Twelve abreast'][f.home]
-	s.epilogue=[
-		'The Kestrel passes the last broken mine at half impulse. One by one, eleven more ferries follow. On Deep Space 9, Ilan counts each set of running lights all the way in.',
-		'The ferry captains leave their ships with the lights on. The last shuttle brings Mira aboard the Sanctuary carrying a brass plate from the Kestrel. She and Ilan put it above the door of their new home on Bajor.',
-		'Mira counts down over the joint channel. Twelve ferries cross the line together as Klingon and Federation pilots hold the flanks. Ilan takes the helm beside her mother for the final approach to Deep Space 9.'
-	][f.home]+' All six thousand passengers are safe. Venn faces trial on Cardassia.'+
-		(f.vetar?' Vetar takes the stand.':' Vetar’s engineers testify under protection.')+
-		(f.omet?' Omet’s patients leave the Solace as free men.':' Starfleet takes custody of Omet and his wounded.')
-}
-export function advance(g,kind,param){
-	const s=g.save,v=s.voyage,id=v.active,rec=state(s),o=objective(s),e=episode(s)
-	if(!o||o.kind==='support'||o.kind!==kind||s.sector!==o.sector||rec.failed)return false
-	if(kind==='away'&&param!==o.param)return false
-	let report=''
-	if(kind==='choice'){
-		const order=options(s)[param]
-		if(!order)return false
-		v.flags[o.key]=param
-		report=order[1]
-		v.decisions.unshift({id,title:e.title,order:order[0],report})
-		const bonus={fares:[null,1],grain:[2],nurse:[null,0],race:[0],letter:[null,0],song:[4],papers:[null,5],lens:[null,3]}[o.key]?.[param]
-		if(bonus!=null)g.rep(bonus,12)
-		if(rift(id)){
-			if(param===0)g.rep(g.system.faction,6)
-			else {g.player.shield=g.maxShields;g.player.energy=100}
-		}
+	const a=campaign(g.save)
+	if(a.stage==='p_beat5')return g.port
+	if(a.stage==='m1_4'){
+		const bomb=g.enemies.find(e=>e.behavior==='bomb_run'&&e.hp>0)
+		if(bomb)return bomb
 	}
-	if(kind==='rescue')v.rescued+=o.count
-	g.log(e.title+' · '+o.title+(report?' — '+report:''))
-	delete rec.field
-	rec.step++
-	if(rec.step===e.steps.length){
-		g.award(e.reward,e.title)
-		g.rep(g.system.faction,4)
-		if(id===0){
-			rec.step=0
-			rec.done=++s.chapter===episodes.length
-			if(rec.done)conclusion(s)
+	if(a.stage==='m1_2'){
+		const pod=g.drops.find(d=>d.operation&&d.kind==='pod')
+		if(pod)return pod
+	}
+	if(a.stage==='m1_3'){
+		const dis=g.enemies.find(e=>e.disabled&&e.hp>0)
+		if(dis)return dis
+		const box=g.drops.find(d=>d.operation&&d.kind==='cargo')
+		if(box)return box
+	}
+	if(a.stage==='m1_5'){
+		const shard=g.drops.find(d=>d.operation&&d.kind==='shard')
+		if(shard)return shard
+		const boss=g.enemies.find(e=>e.boss&&e.hp>0)
+		if(boss)return boss
+	}
+	if(a.stage==='m1_1'&&a.step===1)return g.port||g.allies.find(x=>x.operation)
+	return g.enemies.find(e=>e.operation&&e.hp>0)||g.drops.find(d=>d.operation)||null
+}
+
+export function guidance(g){
+	const s=g.save,a=campaign(s),stage=a.stage
+	if(stage==='p_beat1'||stage==='p_beat2'||stage==='p_beat3')return 'The Academy Exchange'
+	if(stage==='p_beat4a')return 'Evade & raise shields [R] · '+Math.max(0,Math.ceil(16-(g.actTimer||0)))+'s'
+	if(stage==='p_beat4b')return 'Destroy 2 Birds-of-Prey [Space]'
+	if(stage==='p_beat4c')return 'Strip IKS Bloodfang shields [Q]'
+	if(stage==='p_beat4d')return 'IKS Bloodfang retreating…'
+	if(stage==='p_beat5')return s.sector===4?'Dock at Earth Spacedock [F]':'Warp to Sol [M] · Dock at Spacedock'
+	if(stage==='m1_1'){
+		if(s.sector!==0)return 'Warp to '+(missionSectorNames[0]||'Bajor')+' [M]'
+		if(a.step===0)return 'Defeat Arkonian raiders ('+g.enemies.filter(e=>e.operation).length+' left)'
+		if(a.step===1)return 'Hail Dockmaster Vell at station [F/E]'
+		return 'Clear the ambush ('+g.enemies.filter(e=>e.operation).length+' left)'
+	}
+	if(stage==='m1_2'){
+		if(s.sector!==3)return 'Warp to Vega Rim [M]'
+		if(a.step===0)return 'Approach & board courier pod [E]'
+		return 'Clear Vega Rim ambush ('+g.enemies.filter(e=>e.operation).length+' left)'
+	}
+	if(stage==='m1_3'){
+		if(s.sector!==9)return 'Warp to Neutral Trade Corridor [M]'
+		if(g.enemies.some(e=>e.disabled))return 'Board disabled D5 Tanker [E]'
+		if(g.drops.some(d=>d.operation&&d.kind==='cargo'))return 'Tractor black box'
+		return 'Disable tanker (≤30% hull) or destroy convoy'
+	}
+	if(stage==='m1_4'){
+		if(s.sector!==6)return 'Warp to Andorian Outpost [M]'
+		const bomb=g.enemies.find(e=>e.behavior==='bomb_run'&&e.hp>0)
+		if(bomb)return 'STOP RIGGED FREIGHTER · '+Math.round(dist(bomb,g.port)*25)+'m to station!'
+		return 'Finish Korath raiders ('+g.enemies.filter(e=>e.operation).length+' left)'
+	}
+	if(stage==='m1_5'){
+		if(s.sector!==12)return 'Warp to Raskor Nebula [M]'
+		if(g.drops.some(d=>d.operation&&d.kind==='shard'))return 'Tractor Unknown Dampener Shard'
+		return 'Defeat Commander Grak (IKS Iron Maw)'
+	}
+	return 'Act 1 Complete · Free Patrol (Act 2 coming soon)'
+}
+
+export function missionShipIds(s){
+	const a=campaign(s),st=a.stage
+	if(st.startsWith('p_')&&st!=='p_beat5')return [CAST_SHIPS.HERO_PROLOGUE,CAST_SHIPS.ALLY_VORN,CAST_SHIPS.BOSS_BLOODFANG,CAST_SHIPS.RAIDER_BOP]
+	if(st==='m1_1'&&s.sector===0)return [CAST_SHIPS.ARKONIAN,CAST_SHIPS.BAJORAN_FREIGHT,CAST_SHIPS.RAIDER_CUTOUT]
+	if(st==='m1_2'&&s.sector===3)return [CAST_SHIPS.RAIDER_CUTOUT,CAST_SHIPS.RAIDER_BOP]
+	if(st==='m1_3'&&s.sector===9)return [CAST_SHIPS.D5_TANKER,CAST_SHIPS.RAIDER_BOP]
+	if(st==='m1_4'&&s.sector===6)return [CAST_SHIPS.ANDORIAN,CAST_SHIPS.ALLY_VORN,CAST_SHIPS.RAIDER_BOP,CAST_SHIPS.KLINGON_FREIGHT]
+	if(st==='m1_5'&&s.sector===12)return [CAST_SHIPS.BOSS_GRAK,CAST_SHIPS.RAIDER_BOP]
+	return []
+}
+
+function clearOps(g){
+	g.allies=g.allies.filter(t=>!t.operation)
+	g.enemies=g.enemies.filter(t=>!t.operation)
+	g.drops=g.drops.filter(t=>!t.operation)
+	g.shots=g.shots.filter(t=>!t.target?.operation&&!t.shooter?.operation)
+	g.bombFreighter=null
+}
+
+export function setLocks(g,locks){
+	g.locks={canThrust:true,canShield:true,canPhaser:true,canTorpedo:true,canRoutePower:true,...locks}
+}
+
+export function setup(g){
+	const s=g.save,a=campaign(s)
+	clearOps(g)
+	g.actTimer=0
+	g.redAlert=false
+	g.pulseWave=null
+	setLocks(g,{})
+
+	// Prologue Beats 1-4 (Khitomer Border Buoy — sector 12)
+	if(a.stage==='p_beat1'||a.stage==='p_beat4a'){
+		s.ship=CAST_SHIPS.HERO_PROLOGUE
+		if(!s.owned.includes(CAST_SHIPS.HERO_PROLOGUE))s.owned.push(CAST_SHIPS.HERO_PROLOGUE)
+		g.player.x=0;g.player.z=0;g.player.angle=0;g.player.vx=0;g.player.vz=0
+		g.engaged=true
+		if(a.stage==='p_beat1'){
+			g.player.hp=100;s.lowered=true;g.player.shield=0
+			const vorn=mkShip(CAST_SHIPS.ALLY_VORN,0,32,1,{name:'IKS Vorn',captain:'Korag',hostile:false,faction:4,isVorn:true,shield:0})
+			g.allies.push(vorn)
+			g.cutscene={active:true,beat:1,controlsLocked:true}
+			setLocks(g,{canThrust:false,canShield:false,canPhaser:false,canTorpedo:false,canRoutePower:false})
+			g.emit('dialog',{id:'beat1',blocking:true})
 		}else{
-			rec.done=true
-			v.active=0
+			// Reloading straight into Beat 4A checkpoint
+			spawnPrologueEnemies(g,true)
+			g.player.hp=45;g.redAlert=true
+			setLocks(g,{canThrust:true,canShield:true,canPhaser:false,canTorpedo:false,canRoutePower:true})
+			g.emit('dialog',{id:'beat4a',blocking:false})
 		}
-	}else g.award(125,o.title)
-	setup(g)
-	const next=objective(s),lead=episode(s)
-	const text=next?(next.kind==='support'?next.brief:rec.step===0?lead.summary:next.brief):s.epilogue
-	g.result=report||'Orders updated · '+(next?.title||s.ending)
-	if(!id&&rec.done)g.emit('ending')
-	else g.transmit(report?e.who:next?.kind==='support'?calls[next.requires-1].who:lead?.who||'neris',report?e.title:next?.title||s.ending,report||text)
-	g.store()
-	return true
-}
-function wave(g,f,o){
-	const group=o.waves[f.wave++],center=g.convoy||f
-	if(f.wave===1&&o.kind==='defend'&&!o.finalRoute)reinforcements(g.save).forEach((type,i)=>{
-		const ally=ship(type,f.x-48+i*85,f.z+38,25+i)
-		ally.support=true
-		f.actors.push(ally);g.allies.push(ally)
-		g.note(ally.name+' answering your call')
-	})
-	for(const [i,type] of group.entries()){
-		const angle=f.wave*2.4+i*1.65
-		const t=ship(type,center.x+Math.sin(angle)*92,center.z+Math.cos(angle)*92,30+f.wave*3+i,true)
-		t.angle=angle+Math.PI
-		if(g.save.voyage.active===0&&g.save.chapter===15&&i===0&&type===16&&f.wave===o.waves.length){
-			t.name='CDS Reckoning';t.captain='Gul Venn';t.flagship=true
-		}
-		f.actors.push(t);g.enemies.push(t)
-	}
-	const witness=live(f).find(t=>leverage(g.save,t))
-	if(witness)g.transmit('shah','Diplomatic opening · Hail '+witness.name,'Captain, they are willing to listen. '+leverage(g.save,witness)[0]+'.')
-	g.emit('alert')
-	if(o.kind!=='rescue'&&(!g.target?.hostile||!g.target.hp))g.select(live(f)[0])
-	g.note('Attack '+f.wave+' / '+o.waves.length+' · '+group.map(t=>classes[t][0]).join(' + '))
-}
-export function pulse(g){
-	const f=g.field,s=g.save,o=objective(s)
-	if(!f||o.kind!=='hunt'||f.lock>0)return
-	const mark=f.marks[0]
-	if(distance(mark,g.player)>48){g.note('Close to 1.2 km to pulse');return locate(g)}
-	const flags=s.voyage.flags
-	f.lock=12+(flags.cloak===1?6:0)+(flags.lens===0?4:0)+(flags.papers===0?4:0)
-	let t=live(f)[0]
-	if(!t){t=ship(o.type,mark.x,mark.z,40+f.progress,true);f.actors.push(t)}
-	t.hidden=false
-	t.cool=1.7
-	g.enemies.push(t)
-	g.drops=g.drops.filter(d=>d!==mark);f.marks=[];g.marker=null
-	g.select(t)
-	g.engaged=true
-	g.emit(o.type===44?'romulanReveal':'klingonReveal')
-	g.note('Tachyon lock · '+f.lock+' s')
-	g.store()
-}
-function hunt(g,f,o,dt){
-	if(f.lock>0){
-		const t=live(f)[0]
-		if(t&&(f.lock-=dt)>0)return
-		if(!t&&++f.progress===o.count)return advance(g,'hunt')
-		f.lock=0
-		const mark=token(t?.x??f.x,t?.z??f.z,'Cloak distortion')
-		mark.field='hunt'
-		if(t){
-			t.hidden=true
-			g.enemies=g.enemies.filter(a=>a!==t)
-			g.shots=g.shots.filter(a=>a.target!==t)
-		}
-		f.marks.push(mark);g.drops.push(mark);g.marker=mark
-		g.select(mark)
-		g.emit(o.type===44?'romulanCloak':'klingonCloak')
-		g.note(t?'Lock lost · Trace the wake':'Second distortion detected')
-		g.store()
-	}
-	const m=f.marks[0],a=f.clock*.21+f.progress*3
-	m.x+=(f.x+Math.cos(a)*54-m.x)*dt*1.7
-	m.z+=(f.z+Math.sin(a)*44-m.z)*dt*1.7
-	const shadow=live(f)[0]
-	if(shadow){shadow.x=m.x;shadow.z=m.z}
-}
-export function explodeMine(g,t){
-	const f=g.field
-	if(!f?.marks.includes(t))return
-	t.hp=0
-	f.marks=f.marks.filter(m=>m!==t)
-	g.drops=g.drops.filter(m=>m!==t)
-	g.marker=f.marks[0]
-	g.emit('blast',t)
-	if(distance(g.player,t)<=18){
-		g.damage(g.player,52,t,38)
-		g.note('Mine blast · Stay beyond 450 m')
-	}
-	if(g.target===t)g.select(missionTarget(g)||g.port||g.bodies[0])
-	// Finish in missionTick after all in-flight projectiles have resolved.
-	g.store()
-}
-function readings(g,f,o,dt){
-	const p=g.player,m=missionTarget(g),d=distance(p,m)
-	g.marker=m
-	if(d<48){
-		if(o.field==='shear'){
-			p.x+=(m.x-p.x)*dt*.22
-			p.z+=(m.z-p.z)*dt*.22
-		}
-		if(o.field==='ion')p.energy=Math.max(0,p.energy-48*dt)
-		if(o.field==='pulse'&&f.clock%8<dt){
-			if(g.shields)p.shield=Math.max(0,p.shield-12)
-			else g.damage(p,10,m,10)
-			g.note('Chroniton wave · '+(g.shields?'Absorbed':'Hull damage'))
-		}
-	}
-	if(!p.hp)return
-	if(d>20||g.shields){g.scanning=false;g.scanTime=f.scan=0;return}
-	if(!f.scan)g.emit('scan')
-	f.scan+=dt;g.scanTime=f.scan*2
-	if(f.scan<3)return
-	f.marks=f.marks.filter(t=>t!==m);g.drops=g.drops.filter(t=>t!==m)
-	g.scanning=false
-	g.scanTime=f.scan=0
-	if(!f.marks.length)return advance(g,o.kind)
-	g.select(missionTarget(g))
-	g.marker=g.target
-	g.note('Reading secured · '+f.marks.length+' remaining')
-	g.store()
-}
-export function recover(g,t){
-	const f=g.field,v=g.save.voyage
-	if(!f?.marks.includes(t))return
-	f.marks=f.marks.filter(a=>a!==t)
-	g.marker=f.marks[0]
-	const heal=(v.flags.ice===1?8:0)+(v.flags.nurse===0?6:0)
-	g.player.hp=Math.min(100,g.player.hp+heal)
-	if(g.target===t)g.select(missionTarget(g)||g.port||g.bodies[0])
-	g.note('Transport complete · '+f.marks.length+' pods left')
-	g.store()
-}
-function combat(g,f,o,dt){
-	const ship=f.actors.find(t=>t.protect)
-	if(ship&&(!ship.hp||ship.hostile))return fail(g,ship.name+' lost.')
-	if(!f.started){
-		if(o.kind==='escort'&&!ship.departed)return
-		if(distance(g.player,f)>(o.kind==='rescue'?92:65))return
-		f.started=true
-		if(o.kind==='strike'){
-			g.drops=g.drops.filter(t=>!t.operation);g.marker=null
-			f.marks=[]
-		}
-	}
-	if(o.kind==='rescue'){
-		if(!f.marks.length)return advance(g,o.kind)
-		if((f.left-=dt)<=0)return fail(g,'Life support failed on '+f.marks.length+' escape pods.')
-	}
-	if(f.exit&&distance(ship,g.player)<100&&distance(ship,f.exit)>6){
-		ship.angle=Math.atan2(f.exit.x-ship.x,f.exit.z-ship.z)
-		ship.x+=Math.sin(ship.angle)*dt*9
-		ship.z+=Math.cos(ship.angle)*dt*9
-	}
-	// Extend the player's deflectors over the convoy while in formation.
-	f.link=!!(ship&&g.shields&&g.player.shield>15&&distance(ship,g.player)<=65)
-	if(f.link&&ship.shield<ship.limit){
-		const charge=Math.min(dt*12,ship.limit-ship.shield)
-		ship.shield+=charge
-		g.player.shield-=charge*.5
-	}
-	if(live(f).length)return
-	if(f.wave<o.waves.length){
-		if(f.wave&&f.next===0)f.next=f.clock+5
-		if(f.clock>=f.next){f.next=0;wave(g,f,o)}
-	}else if(o.kind!=='rescue'&&(!f.exit||distance(ship,f.exit)<7))advance(g,o.kind)
-}
-function dispatch(g,dt){
-	const s=g.save,v=s.voyage
-	g.incomingAt+=dt
-	if(objective(s)?.kind==='choice'||objective(s)?.kind==='support')return
-	if(g.incomingAt<12||g.field?.started&&live(g.field).length||g.field?.lock)return
-	const id=calls.findIndex(c=>c.sector===s.sector)+1
-	const r=riftId(s.sector)
-	const available=id!==2||s.chapter>=2||v.active===-1
-	const offer=id&&available&&!v.inbox.includes(id)?id:g.incomingAt>25&&!v.inbox.includes(r)?r:0
-	if(!offer||g.field?.started&&objective(s)?.kind==='rescue'||g.enemies.some(t=>distance(g.player,t)<90))return
-	if(offer===r)v.samples[s.sector]=s.turn
-	v.inbox.push(offer)
-	g.incomingAt=0
-	const e=episode(s,offer)
-	g.log((offer===r?'Anomaly · ':'Incoming hail · ')+e.title+' · '+g.system.name)
-	g.emit('hail')
-	g.transmit(e.who,(offer===r?'Optional survey':'Incoming hail')+' · Side mission',e.summary,offer)
-	g.store()
-}
-export function missionTick(g,dt){
-	dispatch(g,dt)
-	const f=g.field,o=objective(g.save)
-	if(!f)return
-	f.clock+=dt
-	if(o.kind==='siege'&&!g.attacked)return advance(g,'siege')
-	if(o.kind==='mines'){
-		for(const mine of [...f.marks])if(distance(g.player,mine)<14)explodeMine(g,mine)
-		if(g.player.hp&&!f.marks.length)advance(g,'mines')
 		return
 	}
-	if(o.kind==='scan')return readings(g,f,o,dt)
-	if(o.kind==='hunt')return hunt(g,f,o,dt)
-	if(o.waves)combat(g,f,o,dt)
+
+	if(a.stage==='p_beat5'&&s.sector===4){
+		g.note('Dock at Earth Spacedock [F]')
+		return
+	}
+
+	// Act 1.1: Ghost Signal (Bajor sector 0)
+	if(a.stage==='m1_1'&&s.sector===0){
+		a.step=0
+		const rakan=mkShip(CAST_SHIPS.BAJORAN_FREIGHT,g.port.x-60,g.port.z+40,10,{name:'SS Rakan',captain:'Vell’s Crew',faction:1,max:180,shield:70})
+		g.allies.push(rakan)
+		g.enemies.push(
+			mkShip(CAST_SHIPS.ARKONIAN,rakan.x+70,rakan.z-40,11,{name:'Arkonian Raider I',captain:'Zhal',hostile:true,faction:2}),
+			mkShip(CAST_SHIPS.ARKONIAN,rakan.x-50,rakan.z-60,12,{name:'Arkonian Raider II',captain:'Vek',hostile:true,faction:2})
+		)
+		g.select(g.enemies[0])
+		g.emit('dialog',{id:'m11_distress',blocking:false})
+		return
+	}
+
+	// Act 1.2: Dead Drop at Vega Rim (Betazed sector 3)
+	if(a.stage==='m1_2'&&s.sector===3){
+		a.step=0
+		const pod={x:-40,z:50,angle:0,operation:true,kind:'pod',name:'Courier Pod',boardable:true}
+		g.drops.push(pod)
+		g.select(pod)
+		g.emit('dialog',{id:'m12_intro',blocking:false})
+		return
+	}
+
+	// Act 1.3: Blood & Dilithium (Trill sector 9)
+	if(a.stage==='m1_3'&&s.sector===9){
+		a.step=0
+		g.enemies.push(
+			mkShip(CAST_SHIPS.D5_TANKER,-30,90,20,{name:'Korath Tanker Alpha',captain:'Daxen',hostile:true,faction:4,max:170,shield:65,allowDisable:true,disableThreshold:0.30}),
+			mkShip(CAST_SHIPS.D5_TANKER,40,115,21,{name:'Korath Tanker Beta',captain:'Mornak',hostile:true,faction:4,max:170,shield:65,allowDisable:true,disableThreshold:0.30}),
+			mkShip(CAST_SHIPS.RAIDER_BOP,-65,65,22,{name:'IKS Escort I',captain:'Korr',hostile:true,faction:4,max:95,shield:35}),
+			mkShip(CAST_SHIPS.RAIDER_BOP,65,70,23,{name:'IKS Escort II',captain:'Rell',hostile:true,faction:4,max:95,shield:35})
+		)
+		g.select(g.enemies[0])
+		g.emit('dialog',{id:'m13_intro',blocking:false})
+		return
+	}
+
+	// Act 1.4: Silent Running (Andoria sector 6)
+	if(a.stage==='m1_4'&&s.sector===6){
+		a.step=0
+		const shran=mkShip(CAST_SHIPS.ANDORIAN,g.port.x-55,g.port.z+30,30,{name:"IGV Shran’s Pride",captain:"Tarel zh’Vel",faction:0,max:220,shield:140})
+		g.allies.push(shran)
+		const extra=a.flags.act1_captured_tanker?1.3:1.0
+		const bomb=mkShip(CAST_SHIPS.KLINGON_FREIGHT,g.port.x-220*extra,g.port.z+195*extra,31,{
+			name:'RIGGED FREIGHTER',captain:'Automated',hostile:true,faction:4,max:140,shield:50,behavior:'bomb_run'
+		})
+		g.bombFreighter=bomb
+		g.enemies.push(
+			bomb,
+			mkShip(CAST_SHIPS.ALLY_VORN,g.port.x-105,g.port.z+75,32,{name:'IKS Korath Raider',captain:'Vok',hostile:true,faction:4,max:140,shield:70}),
+			mkShip(CAST_SHIPS.RAIDER_BOP,g.port.x-120,g.port.z+40,33,{name:'IKS Viper I',captain:'Gor',hostile:true,faction:4,max:90,shield:35}),
+			mkShip(CAST_SHIPS.RAIDER_BOP,g.port.x-75,g.port.z+110,34,{name:'IKS Viper II',captain:'Torg',hostile:true,faction:4,max:90,shield:35})
+		)
+		g.select(bomb)
+		g.emit('dialog',{id:'m14_intro',blocking:false})
+		return
+	}
+
+	// Act 1.5: The Viper's Nest (Khitomer sector 12)
+	if(a.stage==='m1_5'&&s.sector===12){
+		a.step=0
+		const boss=mkShip(CAST_SHIPS.BOSS_GRAK,0,120,40,{
+			name:'IKS Iron Maw',captain:'Commander Grak',hostile:true,faction:4,
+			max:260,shield:145,boss:true,onHullPct:0.50,cloakAlpha:0,cloakTarget:1
+		})
+		const b1=mkShip(CAST_SHIPS.RAIDER_BOP,-55,95,41,{name:'IKS Fang I',captain:'Huk',hostile:true,faction:4,max:95,shield:40,cloakAlpha:0,cloakTarget:1})
+		const b2=mkShip(CAST_SHIPS.RAIDER_BOP,55,95,42,{name:'IKS Fang II',captain:'Dral',hostile:true,faction:4,max:95,shield:40,cloakAlpha:0,cloakTarget:1})
+		g.enemies.push(boss,b1,b2)
+		g.select(boss)
+		g.emit('dialog',{id:'m15_intro',blocking:false})
+		return
+	}
 }
-export function guidance(g){
-	const s=g.save,o=objective(s),f=g.field
-	if(!o)return s.job?.desc||'Free patrol · Open Log'
-	if(state(s).failed)return 'Objective lost · Retry in Log'
-	if(o.kind==='support')return 'Help needed · '+o.title
-	if(!f)return 'Warp to '+systems[o.sector].name+' · '+o.title
-	const meters=Math.round(distance(g.player,missionTarget(g)||g.player)*25)
-	if(o.kind==='choice')return 'Orders needed · '+o.title
-	if(o.kind==='hunt')return f.lock>0?'Tachyon lock · '+Math.ceil(f.lock)+'s · '+(f.progress+1)+'/'+o.count:meters>1200?'Track distortion · '+meters+' m':'Pulse now · E / Use'
-	if(o.kind==='mines')return 'Shoot mines · '+(o.count-f.marks.length)+'/'+o.count+' · Stay beyond 450 m'
-	if(o.kind==='scan'){
-		const wave=o.field==='pulse'?' · surge '+Math.ceil(8-f.clock%8)+'s':''
-		return (meters>500?'Scan node'+' '+meters+' m':g.shields?'Scan · L or tap Scan':'Reading '+Math.floor(f.scan/3*100)+'%')+' · '+(o.count-f.marks.length)+'/'+o.count+wave
+
+function spawnPrologueEnemies(g,visible=false){
+	const alpha=visible?1:0
+	const boss=mkShip(CAST_SHIPS.BOSS_BLOODFANG,0,115,2,{
+		name:'IKS Bloodfang',captain:"Lord General K’Varn",hostile:true,faction:4,
+		max:420,shield:240,boss:true,cloakAlpha:alpha,cloakTarget:1
+	})
+	const e1=mkShip(CAST_SHIPS.RAIDER_BOP,-52,78,3,{name:'IKS Escort Alpha',captain:'Torak',hostile:true,faction:4,max:85,shield:30,cloakAlpha:alpha,cloakTarget:1})
+	const e2=mkShip(CAST_SHIPS.RAIDER_BOP,52,78,4,{name:'IKS Escort Beta',captain:'Krenn',hostile:true,faction:4,max:85,shield:30,cloakAlpha:alpha,cloakTarget:1})
+	g.enemies.push(boss,e1,e2)
+	g.select(e1)
+}
+
+export function onDialogDone(g,id){
+	const s=g.save,a=campaign(s)
+	if(id==='beat1'){
+		// Detonate IKS Vorn!
+		a.stage='p_beat2'
+		const vorn=g.allies.find(x=>x.isVorn)
+		if(vorn){g.emit('blast',vorn);g.allies=g.allies.filter(x=>x!==vorn)}
+		g.shake=1.2
+		g.player.hp=45
+		g.player.vx=0;g.player.vz=-24 // Radial impulse push away from Vorn
+		g.redAlert=true
+		g.emit('alert','federation')
+		g.emit('dialog',{id:'beat2',blocking:true})
+	}else if(id==='beat2'){
+		a.stage='p_beat3'
+		spawnPrologueEnemies(g,false)
+		g.emit('dialog',{id:'beat3',blocking:true})
+	}else if(id==='beat3'){
+		// Unlock Beat 4A + save checkpoint!
+		a.stage='p_beat4a'
+		g.cutscene=null
+		g.actTimer=0
+		a.checkpoint={stage:'p_beat4a'}
+		setLocks(g,{canThrust:true,canShield:true,canPhaser:false,canTorpedo:false,canRoutePower:true})
+		g.store()
+		g.emit('dialog',{id:'beat4a',blocking:false})
+	}else if(id==='beat4d'){
+		a.stage='p_beat5'
+		g.cutscene=null
+		g.redAlert=false
+		setLocks(g,{})
+		g.store()
+		g.note('Warp to Sol [M] and dock at Earth Spacedock [F]')
+	}else if(id==='beat5'){
+		// Transition from USS Meridian (Akira) to Starter Oberth + 500 GPL!
+		a.stage='m1_1';a.step=0
+		a.flags.meridian_refit=true
+		s.ship=CAST_SHIPS.STARTER
+		s.owned=[CAST_SHIPS.STARTER]
+		s.latinum=500
+		s.reputation=0
+		s.powerAlloc=null
+		g.player.hp=100;g.player.shield=g.maxShields;g.player.ammo=g.maxAmmo;g.player.lostPower=0
+		g.emit('swapShip',CAST_SHIPS.STARTER)
+		g.store()
+		g.emit('dialog',{id:'m11_intro',blocking:false})
+	}else if(id==='m11_done'){
+		a.stage='m1_2';a.step=0;g.store()
+		g.note('Mission 1.2 unlocked · Warp to Vega Rim (Betazed)')
+	}else if(id==='m12_done'){
+		a.stage='m1_3';a.step=0;a.flags.crucible_open=true;g.store()
+		g.note('Mission 1.3 unlocked · Neutral Trade Corridor (Trill)')
+	}else if(id==='m13_done'){
+		a.stage='m1_4';a.step=0;g.store()
+		g.note('Mission 1.4 unlocked · Andorian Outpost (Andoria)')
+	}else if(id==='m14_done'){
+		a.stage='m1_5';a.step=0;g.store()
+		g.note('Mission 1.5 unlocked · Raskor Nebula (Khitomer)')
+	}else if(id==='m15_done'){
+		a.stage='done';a.flags.act1_complete=true;s.chapter=1;g.store()
+		g.note('Act 1 Complete! Tier-2 ships unlocked.')
 	}
-	if(o.kind==='rescue')return 'Tractor pods · '+(o.count-f.marks.length)+'/'+o.count+' · '+(f.started?Math.ceil(f.left)+'s':meters+' m')
-	if(o.kind==='escort'&&!g.convoy?.departed)return 'Hail '+(g.convoy?.name||'escort')+' within 1.25 km'
-	if(o.waves&&f.started){
-		const health=g.convoy?' · Hull '+Math.ceil(g.convoy.hp/g.convoy.max*100)+'%'+(f.link?' · Linked':''):''
-		if(f.exit&&distance(g.convoy,g.player)>=100)return 'Regroup with escort'+health
-		if(f.exit&&f.wave===o.waves.length&&!live(f).length)return 'Escort · '+Math.round(distance(g.convoy,f.exit)*25)+' m'+health
-		return (f.next?'Next wave in '+Math.ceil(f.next-f.clock)+'s':'Wave '+f.wave+'/'+o.waves.length+' · '+live(f).length+' hostile')+health
+}
+
+export function onDock(g){
+	const s=g.save,a=campaign(s)
+	if(a.stage==='p_beat5'&&s.sector===4){
+		g.emit('dialog',{id:'beat5',blocking:true})
+		return true
 	}
-	return o.title
+	if(a.stage==='m1_1'&&s.sector===0&&a.step===1){
+		triggerVellChoice(g)
+		return true
+	}
+	return false
+}
+
+export function triggerVellChoice(g){
+	const s=g.save,a=campaign(s)
+	g.emit('choice',{
+		line:scripts.m11_vell,
+		choices:[
+			{label:'Pay 250 Latinum',sub:'Instant logs · 10% GPL discount at Bajor',run:()=>{
+				s.latinum=Math.max(0,s.latinum-250)
+				a.flags.act1_bribed_vell=true
+				s.reputation+=150;s.latinum+=300
+				g.note('+150 REP · +300 GPL (net +50)')
+				g.emit('dialog',{id:'m11_vell_bribe',blocking:true,next:'m11_done'})
+				g.store()
+			}},
+			{label:'Pull Starfleet Rank',sub:'Logs free · Triggers station ambush (+bonus REP)',run:()=>{
+				a.flags.act1_bribed_vell=false
+				a.step=2
+				g.enemies.push(
+					mkShip(CAST_SHIPS.ARKONIAN,g.port.x-90,g.port.z+40,15,{name:'Ambush Arkonian',captain:'Sorn',hostile:true,faction:2}),
+					mkShip(CAST_SHIPS.RAIDER_CUTOUT,g.port.x-60,g.port.z+85,16,{name:'Ambush Raider',captain:'Vex',hostile:true,faction:2})
+				)
+				g.emit('dialog',{id:'m11_vell_rank',blocking:false})
+				g.store()
+			}}
+		]
+	})
+}
+
+export function onInteract(g,t){
+	const s=g.save,a=campaign(s)
+	if(a.stage==='m1_1'&&s.sector===0&&a.step===1){triggerVellChoice(g);return true}
+	if(a.stage==='m1_2'&&a.step===0&&t?.kind==='pod'){
+		g.emit('choice',{
+			line:scripts.m12_pod,
+			choices:[
+				{label:'Engineering Beam-In',sub:'Safe · 10s wait as raiders arrive',run:()=>{
+					a.step=1
+					g.drops=g.drops.filter(d=>d!==t)
+					spawnM12Ambush(g)
+					g.emit('dialog',{id:'m12_ambush',blocking:false})
+				}},
+				{label:'Remote Bruteforce Hack',sub:'Instant · Shields drop to 50%',run:()=>{
+					a.step=1
+					g.drops=g.drops.filter(d=>d!==t)
+					g.player.shield=Math.min(g.player.shield,g.maxShields*.5)
+					g.note('EMP Surge! Shields dropped to 50%')
+					spawnM12Ambush(g)
+					g.emit('dialog',{id:'m12_ambush',blocking:false})
+				}}
+			]
+		})
+		return true
+	}
+	if(t?.disabled&&t.hp>0&&dist(t,g.player)<=22){
+		// Board disabled ship! (Mission 1.3)
+		a.flags.act1_captured_tanker=true
+		s.reputation+=350;s.latinum+=700
+		clearOps(g)
+		g.note('Tanker boarded! +350 REP · +700 GPL')
+		g.emit('dialog',{id:'m13_done',blocking:true})
+		g.store()
+		return true
+	}
+	return false
+}
+
+function spawnM12Ambush(g){
+	g.enemies.push(
+		mkShip(CAST_SHIPS.RAIDER_CUTOUT,-60,65,17,{name:'Border Raider I',captain:'Krell',hostile:true,faction:2,max:95,shield:40}),
+		mkShip(CAST_SHIPS.RAIDER_CUTOUT,60,65,18,{name:'Border Raider II',captain:'Mek',hostile:true,faction:2,max:95,shield:40}),
+		mkShip(CAST_SHIPS.RAIDER_BOP,0,105,19,{name:'Korath Bird-of-Prey',captain:'Vok',hostile:true,faction:4,max:110,shield:45,cloakAlpha:0,cloakTarget:1})
+	)
+	g.select(g.enemies[0])
+}
+
+export function onEnemyRemoved(g,t){
+	const s=g.save,a=campaign(s)
+	if(a.stage==='p_beat4b'){
+		const bops=g.enemies.filter(e=>e.operation&&!e.boss)
+		if(!bops.length){
+			a.stage='p_beat4c'
+			setLocks(g,{canThrust:true,canShield:true,canPhaser:true,canTorpedo:true,canRoutePower:true})
+			g.emit('dialog',{id:'beat4c',blocking:false})
+		}
+	}else if(a.stage==='m1_1'&&s.sector===0){
+		const left=g.enemies.filter(e=>e.operation)
+		if(!left.length){
+			if(a.step===0){a.step=1;g.note('Hail Dockmaster Vell at the station [E/F]');triggerVellChoice(g)}
+			else if(a.step===2){
+				s.reputation+=220;s.latinum+=300
+				g.note('Ambush cleared! +220 REP · +300 GPL')
+				g.emit('dialog',{id:'m11_done',blocking:true})
+			}
+		}
+	}else if(a.stage==='m1_2'&&a.step===1&&!g.enemies.some(e=>e.operation)){
+		s.reputation+=200;s.latinum+=450
+		g.note('Dead drop secured! +200 REP · +450 GPL')
+		g.emit('dialog',{id:'m12_done',blocking:true})
+	}else if(a.stage==='m1_3'){
+		const tankers=g.enemies.filter(e=>e.allowDisable)
+		if(!tankers.length&&!a.flags.act1_captured_tanker){
+			const box={x:t.x,z:t.z,angle:0,operation:true,kind:'cargo',name:'Black Box'}
+			g.drops.push(box);g.select(box)
+			g.note('Tankers destroyed — tractor the Black Box!')
+		}
+	}else if(a.stage==='m1_4'){
+		if(t.behavior==='bomb_run'){g.bombFreighter=null;g.note('Rigged freighter stopped! Finish the raiders.')}
+		if(!g.enemies.some(e=>e.operation)){
+			s.reputation+=350;s.latinum+=600;a.flags.andorian_goodwill=true
+			g.note('Outpost saved! +350 REP · +600 GPL')
+			g.emit('dialog',{id:'m14_done',blocking:true})
+		}
+	}else if(a.stage==='m1_5'&&t.boss){
+		const shard={x:t.x,z:t.z,angle:0,operation:true,kind:'shard',name:'Unknown Dampener Shard'}
+		g.drops.push(shard);g.select(shard)
+		g.note('Tractor the Unknown Dampener Shard!')
+	}
+}
+
+export function onDropCollected(g,d){
+	const s=g.save,a=campaign(s)
+	if(a.stage==='m1_3'&&d.kind==='cargo'){
+		s.reputation+=225;s.latinum+=400
+		g.note('Black Box recovered! +225 REP · +400 GPL')
+		g.emit('dialog',{id:'m13_done',blocking:true})
+		return true
+	}
+	if(a.stage==='m1_5'&&d.kind==='shard'){
+		s.reputation+=500;s.latinum+=1200
+		g.note('Act 1 Complete! +500 REP · +1,200 GPL')
+		g.emit('dialog',{id:'m15_done',blocking:true})
+		return true
+	}
+	return false
+}
+
+export function missionTick(g,dt){
+	const s=g.save,a=campaign(s)
+	g.shake=Math.max(0,(g.shake||0)-dt*1.8)
+	if(g.pulseWave){
+		g.pulseWave.r+=dt*140;g.pulseWave.alpha=Math.max(0,1-g.pulseWave.r/180)
+		if(g.pulseWave.alpha<=0)g.pulseWave=null
+	}
+	// Smooth cloak dissolve / decloak animation
+	for(const e of [...g.enemies]){
+		if(e.cloakTarget!=null&&e.cloakAlpha!==e.cloakTarget){
+			const dir=e.cloakTarget>e.cloakAlpha?1:-1
+			e.cloakAlpha=Math.max(0,Math.min(1,e.cloakAlpha+dir*dt*.85))
+		}
+		if(e.retreating&&e.cloakAlpha<=0.02){
+			g.enemies=g.enemies.filter(x=>x!==e)
+		}
+		if(e.grace>0)e.grace=Math.max(0,e.grace-dt)
+		// Boss Phase 2: Energy Dampener Pulse at <= 50% hull (Mission 1.5)
+		if(e.onHullPct!=null&&!e.phaseTriggered&&e.hp/e.max<=e.onHullPct){
+			e.phaseTriggered=true
+			g.pulseWave={x:e.x,z:e.z,r:4,alpha:1}
+			g.player.shield=Math.max(0,g.player.shield-g.maxShields*0.4)
+			g.player.lostPower=Math.min(3,(g.player.lostPower||0)+2)
+			g.player.powerDelay=4
+			g.shake=.9
+			g.emit('alert','voyager')
+			g.emit('dialog',{id:'m15_phase2',blocking:false})
+		}
+		// Bomb-run AI (Mission 1.4)
+		if(e.behavior==='bomb_run'&&g.port&&e.hp>0){
+			const dx=g.port.x-e.x,dz=g.port.z-e.z,d=Math.hypot(dx,dz)
+			e.angle=Math.atan2(dx,dz)
+			e.x+=Math.sin(e.angle)*dt*10.5;e.z+=Math.cos(e.angle)*dt*10.5
+			if(d<=10){
+				g.emit('blast',e);g.shake=1.2;g.note('Outpost hit! Restarting Mission 1.4…')
+				setup(g)
+			}
+		}
+	}
+	// Prologue Beat 4A: Survive 16 seconds
+	if(a.stage==='p_beat4a'){
+		g.actTimer=(g.actTimer||0)+dt
+		if(g.actTimer>=16){
+			a.stage='p_beat4b'
+			setLocks(g,{canThrust:true,canShield:true,canPhaser:true,canTorpedo:false,canRoutePower:true})
+			g.emit('dialog',{id:'beat4b',blocking:false})
+		}
+	}
+	// Prologue Beat 4C: Strip IKS Bloodfang shields <= 25% OR hull <= 75%
+	if(a.stage==='p_beat4c'){
+		const boss=g.enemies.find(e=>e.boss)
+		if(boss&&(boss.shield/boss.limit<=0.25||boss.hp/boss.max<=0.75)){
+			a.stage='p_beat4d'
+			boss.invulnerable=true;boss.retreating=true;boss.cloakTarget=0
+			g.emit('dialog',{id:'beat4d',blocking:true})
+		}
+	}
+}
+
+export function retryCheckpoint(g){
+	const a=campaign(g.save)
+	if(a.stage.startsWith('p_')){
+		a.stage='p_beat4a'
+		g.player.hp=45;g.player.shield=g.maxShields
+		setup(g);return true
+	}
+	return false
 }

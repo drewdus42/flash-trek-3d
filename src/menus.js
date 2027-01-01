@@ -1,14 +1,14 @@
 import {mobile} from './touch.js'
 import {clipStatus,muted,availableClips} from './sound.js'
 import {clipLabel} from './sound-files.js'
-import {requiredCall,episode,objective,options,missionTarget,guidance,leverage} from './operations.js'
-import {payout,assignmentAt,canCommand,clearance,nextCommand,stock,federation,balance,upgradeAt} from './progression.js'
+import {campaign,objective,missionTarget,guidance} from './operations.js'
+import {payout,assignmentAt,canCommand,clearance,shipPrice,nextCommand,stock,federation,balance,upgradeAt} from './progression.js'
 import {classes,METRES,yard} from './catalog.js'
 import {defaultShipStats} from './combat-stats.js'
 import {listSlots} from './saves.js'
 import {systems,offer,rank,factions} from './galaxy.js'
-import {cast} from './story.js'
-import {acts,episodes,calls} from './episodes.js'
+import {cast,missionSectorNames} from './story.js'
+import {acts,missionDefs} from './episodes.js'
 import {dist,special} from './simulation.js'
 export const range=d=>d*METRES>=1000?(d*METRES/1000).toFixed(2)+' KM':Math.round(d*METRES)+' M'
 const b=(id,title,primary=false,disabled=false)=>`<button data-action="${id}" class="${primary?'primary':''}" ${disabled?'disabled':''}>${title}</button>`
@@ -35,7 +35,8 @@ function chart(s,dest){
 	const status=i=>s.fallen.includes(i)?'Occupied':s.attacks[i]!=null?'Under attack · '+Math.ceil(s.attacks[i])+'%':systems[i].port?'Open port':'No station'
 	const stars=systems.map((sys,i)=>{
 		const flags=[s.attacks[i]!=null?'danger':'',i===dest?'active':'',i===s.sector?'here':''].join(' ')
-		return `<button data-action="sector-${i}" aria-label="${sys.name} · ${status(i)}" class="${flags}" style="left:${sys.x}%;top:${sys.y}%;--s:${colors[sys.faction]}"><i class="star"></i><span>${i===charted||i===job?'<em>◆</em> ':''}${sys.name}</span></button>`
+		const label=i===charted&&missionSectorNames[i]?missionSectorNames[i]+' ('+sys.name+')':sys.name
+		return `<button data-action="sector-${i}" aria-label="${label} · ${status(i)}" class="${flags}" style="left:${sys.x}%;top:${sys.y}%;--s:${colors[sys.faction]}"><i class="star"></i><span>${i===charted?'<em class="gold">◆</em> ':i===job?'<em>◆</em> ':''}${label}</span></button>`
 	}).join('')
 	const tracks='<svg viewBox="0 0 100 100" preserveAspectRatio="none"><g>'+routes.map(line).join('')+'</g><g class="route">'+line([s.sector,dest])+'</g></svg>'
 	return frame(heading('Navigation   /   '+s.visited.length+' of '+systems.length+' visited','Stellar cartography')+
@@ -82,72 +83,46 @@ const tactics={
  away:'Approach the marked world, then select Away team. You need three healthy officers.'
 }
 const missionTabs=(section)=>'<div class="mission-tabs">'+[
- ['campaign','Campaign'],['side','Side missions'],['jobs','Dispatches'],['record','Record']
+ ['campaign','Campaign'],['jobs','Dispatches'],['record','Record']
 ].map(([key,label])=>'<button data-action="'+key+'" aria-current="'+(key===section?'page':'false')+'">'+label+'</button>').join('')+'</div>'
 const sheet=(section,content)=>frame(missionTabs(section)+content,'orders-sheet')
-const supportText=id=>({
- 2:'Vetar needs his engineers back before he can send the maintenance order.',
- 3:'Orin has agreed to supply a transmitter. First, help him recover it.',
- 4:'The Solace cannot sail without an antidote for the plasma exposure.'
-})[id]
-function orders(game,id){
-	const s=game.save,v=s.voyage,e=episode(s,id),o=objective(s,id),rec=v.records[id]
-	if(!o)return heading('The Kestrel Convoy · Complete',s.ending)+para(s.epilogue)+actions(b('close','Continue exploring',true))
-	const selected=id===v.active,local=s.sector===o.sector,chapter=s.chapter+1
-	const linked=id===requiredCall(s)
-	const title=id===0?'Act '+(Math.floor(s.chapter/4)+1)+' · '+acts[Math.floor(s.chapter/4)]+'  /  '+chapter+' of '+episodes.length:
-		linked?'Required for '+episodes[s.chapter].title:id<=calls.length?'Side mission':'Science survey'
-	const support=o.kind==='support'
-	const t=selected&&missionTarget(game)
-	const near=t&&dist(t,game.player)
-	const verb=t?.kind==='mine'?(near<=28?'Fire on mine':'Target mine'):
-		t?.field==='hunt'?(near<=48?'Tachyon pulse':'Track distortion'):
-		t?.kind==='world'&&near<=t.radius+20?'Send away team':
-		t?.kind==='pod'?'Intercept next pod':t?.kind==='beacon'&&o.kind==='scan'&&near<=20?'Scan node':
-		o.kind==='escort'&&!game.convoy?.departed?'Join formation':'Approach objective'
-	const buttons=!selected?actions(b('path-'+id,'Resume '+(id?'mission':'campaign'),true)):
-		rec.failed?para(rec.failed)+actions(b('regroup','Retry objective',true)):
-		support?actions(b('path-'+o.requires,(v.records[o.requires]?'Resume · ':'Start · ')+o.title,true)):
-		!local?actions(b('sector-'+o.sector,'Plot course to '+systems[o.sector].name,true)):
-		o.kind==='choice'?'<div class="command-options">'+options(s).map(([label],i)=>b('decide-'+i,label)).join('')+'</div>'+
-			(o.options.length>options(s).length?para('A joint crossing requires the rescue charter and a direct channel to Mira.'):''):
-		actions(t?b('locate',verb,true):b('close','Resume flight',true),game.field?.started||game.field?.lock?b('regroup','Restart objective'):'')
-	const details=tactics[o.kind]&&selected&&local&&!['scan','mines'].includes(o.kind)?'<details class="flight-help"><summary>Flight instructions</summary>'+para(tactics[o.kind]+(o.ship?' Keep your shields raised within 1.625 km to extend them over the other ship.':''))+'</details>':''
-	const missionTitle=support?'Required assignment · '+o.title:o.title
-	const briefing=commQuote(e.who,e.summary)
-	const context=(linked?para(supportText(id)):'')+(rec.step===0?briefing:
-		'<details class="past-orders"><summary>Mission briefing · '+cast[e.who].name+'</summary>'+briefing+'</details>')
-	const command='<div class="current-order"><small>'+systems[o.sector].name+' · '+(support?'Prerequisite':'Objective '+(rec.step+1)+' / '+e.steps.length)+'</small><h3>'+missionTitle+'</h3>'+
-		para(support?supportText(o.requires):o.brief)+
-		(local&&['scan','mines'].includes(o.kind)?para(tactics[o.kind]):'')+
-		(selected&&local&&!support&&o.kind!=='choice'&&!rec.failed?'<div class="flight-state">'+guidance(game)+'</div>':'')+buttons+details+'</div>'
-	return heading(title,e.title)+
-		'<div class="muster-steps">'+e.steps.map((_,i)=>'<i class="'+(i<rec.step?'done':i===rec.step?'now':'')+'"></i>').join('')+'</div>'+
-		context+command+'<div class="order-footer"><span>Completion · '+payout(e.reward)+'</span>'+
-		(selected?b('pausepath','Free patrol'):b('close','Resume flight'))+'</div>'
-}
 function campaignBoard(game){
-	const s=game.save,v=s.voyage,id=v.active===requiredCall(s)?v.active:0
-	return sheet('campaign',orders(game,id))
+	const s=game.save,a=campaign(s),stage=a.stage
+	const stageIdx=stage.startsWith('p_')?0:['m1_1','m1_2','m1_3','m1_4','m1_5'].indexOf(stage)+1
+	const doneAll=stage==='done'
+	const active=objective(s)
+	const cards=missionDefs.map((m,i)=>{
+		const done=doneAll||i<stageIdx
+		const now=!doneAll&&i===stageIdx
+		const secName=missionSectorNames[m.sector]||systems[m.sector]?.name||''
+		return '<div class="ep-card'+(now?' now':done?' done':' locked')+'" style="--ep-color:'+(now?'#ffcc74':done?'#6ef2b4':'#5b7c96')+'">'+
+			'<div class="ep-head"><div><small>'+secName+' · '+m.type+'</small><h4>'+m.title+'</h4></div>'+
+			'<div class="ep-right"><span class="ep-badge '+(done?'done':now?'now':'')+'">'+(done?'Complete':now?'Active':'Locked')+'</span></div></div>'+
+			'<p>'+m.brief+'</p></div>'
+	}).join('')
+	const head=doneAll
+		? heading('Act 1 Complete','The Sleeper Trail')+para('You broke House Korath’s frontier cell and recovered the Unknown Dampener Shard. Tier-2 ships are unlocked — Act 2 coming soon.')
+		: heading(stage.startsWith('p_')?acts[0]:acts[1],active?.title||'Mission Log')+
+			'<div class="current-order"><small>'+(missionSectorNames[active?.sector]||'Sector')+' · Active Objective</small><h3>'+(active?.title||'')+'</h3><div class="flight-state">'+guidance(game)+'</div>'+
+			actions(active?.sector!==s.sector?b('sector-'+active.sector,'Plot course [M]',true):b('locate','Track objective [L]',true),b('close','Resume flight'))+'</div>'
+	return sheet('campaign',head+sub('Campaign Missions')+'<div class="ep-grid">'+cards+'</div>')
 }
 function sideBoard(game){
-	const s=game.save,v=s.voyage,active=v.active>0&&v.active!==requiredCall(s)
-	const ids=v.inbox.filter(i=>!v.records[i]?.done&&i!==v.active&&i!==requiredCall(s)).reverse()
-	const list=(title,set)=>set.length?sub(title)+set.map(id=>{
-		const e=episode(s,id),c=cast[e.who],resumed=v.records[id]
-		return row('<small>'+systems[objective(s,id)?.sector??e.sector??e.steps[0].sector].name+' · '+c.vessel+'</small><br>'+e.title,
-			payout(e.reward),resumed?b('path-'+id,'Resume'):b('channel-'+id,'View'))
-	}).join(''):''
-	return sheet('side',(active?orders(game,v.active):heading('Incoming transmissions','Side missions'))+
-		list('Captain requests',ids.filter(i=>i<=calls.length))+list('Anomalies',ids.filter(i=>i>calls.length))+
-		(!ids.length&&!active?para('No unanswered calls. Captains and science crews will contact you as you explore.'):''))
+	return campaignBoard(game)
 }
 function record(game){
-	const s=game.save,v=s.voyage
-	const choices=v.decisions.filter(d=>d.id===0).reverse()
-	return sheet('record',heading(s.chapter+' / '+episodes.length+' episodes complete','The Kestrel Convoy')+
-		(choices.length?choices.map(d=>sub(d.title)+para('<b>'+d.order+'</b> · '+d.report)).join(''):para('Your command decisions will appear here.'))+
-		'<details class="flight-help"><summary>Ship’s log · '+v.rescued+' pods recovered</summary>'+
+	const s=game.save,a=campaign(s),f=a.flags||{}
+	const flagList=[
+		['Meridian Refit',f.meridian_refit?'USS Meridian under refit · Bay 4 Oberth assigned':'Pending'],
+		['Dockmaster Vell',f.act1_bribed_vell?'Bribed (10% GPL discount at Bajor)':a.stage==='m1_1'||a.stage.startsWith('p_')?'Pending':'Pulled Starfleet Rank'],
+		['D5 Tanker Dossier',f.act1_captured_tanker?'Captured Intact (+30% margin in 1.4)':a.stage==='m1_3'||a.stage==='m1_2'||a.stage==='m1_1'||a.stage.startsWith('p_')?'Pending':'Destroyed / Black Box'],
+		['Andorian Goodwill',f.andorian_goodwill?'Imperial Guard Ally':'Pending'],
+		['The Crucible Hook',f.crucible_open?'Unlocked':'Pending'],
+		['Act 1 Status',f.act1_complete?'Complete · Tier-2 Clearance':'In Progress']
+	]
+	return sheet('record',heading('Service Record','House Korath Investigation')+
+		sub('Campaign Decisions')+flagList.map(([k,v])=>row(k,v)).join('')+
+		'<details class="flight-help"><summary>Ship’s log</summary>'+
 		s.log.map(e=>row(e.message,'Day '+(e.turn+1))).join('')+'</details>')
 }
 function board(game){
@@ -166,8 +141,7 @@ function board(game){
 		sub('Systems under attack')+(Object.entries(s.attacks).map(([i,hp])=>row(systems[i].name+(threat(s,i)?'<br><small class="red">'+threat(s,i)+'</small>':''),Math.ceil(hp)+'%',b('sector-'+i,'Plot'))).join('')||para('All systems clear.')))
 }
 function logBook(game){
-	const s=game.save,id=s.voyage.active
-	return id>0&&id!==requiredCall(s)?sideBoard(game):campaignBoard(game)
+	return campaignBoard(game)
 }
 function dock(game){
 	const s=game.save,p=game.player,next=nextCommand(s)
@@ -191,9 +165,10 @@ export function yardDetails(s,id){
 	if(!stock(s).includes(id))return ''
 	const [name,,length]=classes[id]
 	const st=defaultShipStats(id),cur=defaultShipStats(s.ship)
-	const required=clearance[id],available=canCommand(s,id),active=s.ship===id
+	const refitLock=id===8&&s.act1?.flags?.meridian_refit&&!s.act1?.flags?.meridian_unlocked
+	const required=shipPrice(s,id),available=canCommand(s,id),active=s.ship===id
 	const buy=!federation(id)&&!s.owned.includes(id),unit=buy?' latinum':' REP'
-	const label=active?'In command':!available?required+unit+' required':buy?'Buy · '+required+unit:'Take command'
+	const label=active?'In command':refitLock?'Under Refit (Act 4)':!available?required+unit+' required':buy?'Buy · '+required+unit:'Take command'
 	const stat=(title,value,curVal,suffix='')=>{
 		const delta=Math.round(value-curVal)
 		return '<div><small>'+title+'</small><strong>'+Math.round(value)+suffix+
@@ -204,7 +179,7 @@ export function yardDetails(s,id){
 		st.torpedoes.on&&st.torpedoCapacity?st.torpedoes.name+' ('+st.torpedoCapacity+')':null,
 		st.disruptors.on?st.disruptors.name:null
 	].filter(Boolean).join(' · ')||'Unarmed'
-	const hint=!available?(required-balance(s,id))+unit+' short':active?'Current ship':buy?'One-time purchase':'Compared with '+classes[s.ship][0]
+	const hint=refitLock?'USS Meridian — Under Refit; Unlocks in Act 4':!available?(required-balance(s,id))+unit+' short':active?'Current ship':buy?'One-time purchase':'Compared with '+classes[s.ship][0]
 	return '<div class="yard-title"><h2>'+name+'</h2><span>'+Math.round(length*METRES)+' m</span></div>'+
 		'<div class="viewer"><div id="model-bay"></div><span id="model-status" role="status">Loading hull…</span>'+
 		'<div class="view-tools"><small>Drag to rotate</small>'+b('spin','Pause rotation')+'</div></div>'+
@@ -279,29 +254,15 @@ function slotsMenu(state){
 		actions(b('pause','Back to pause'),b('title','Main menu'),b('close','Resume flight',true)))
 }
 function introMenu(game){
-	const e=episodes[0]
-	return frame(heading('The Kestrel Convoy · Episode 01 / 16',e.title)+
-		para('The Dominion War is over. You command the '+classes[game.save.ship][0]+'-class USS Meridian. Your first patrol takes you to Bajor.')+
-		commQuote(e.who,e.summary)+para(e.steps[0].brief)+
-		para('J opens your orders. L takes the next mission action. On touchscreens use the button under the gold objective.')+
+	const m=missionDefs[0]
+	return frame(heading('Prologue',m.title)+
+		para(m.brief)+
 		actions(b('close','Begin watch',true),b('log','Mission log')))
 }
 export function panels(name,game,dest,state={}){
 	const s=game.save,p=game.player,sys=game.system,t=game.target
-	if(name==='title')return titleMenu(state)
+	if(name==='title')return titleMenu(state).replace('The Kestrel Convoy','The Sleeper Trail')
 	if(name==='slots')return slotsMenu(state)
-	if(name==='channel'){
-		const id=game.channel,e=episode(s,id)
-		return frame(heading(systems[e.steps[0].sector].name+' · '+payout(e.reward),e.title)+
-			commQuote(e.who,e.summary)+sub(e.steps[0].title)+para(e.steps[0].brief)+
-			para('Your current encounter will wait. You can switch back in the log.')+
-			actions(b('path-'+id,id>calls.length?'Investigate':'Accept request',true),b('close','Save for later')))
-	}
-	if(name==='decision'){
-		const d=s.voyage.decisions[0]
-		return frame(heading('Command recorded · '+d.title,d.order)+para(d.report)+
-			actions(b('log',d.id?'Return to orders':'Next orders',true),b('close','Return to flight')))
-	}
 	if(name==='intro')return introMenu(game)
 	if(name==='lost')return '<section class="panel">'+heading('Signal lost','Hull breached')+para('Your command, reputation and assignments remain intact.')+actions(b('retry','Return to duty',true))+'</section>'
 	if(name==='pause')return frame(heading('Meridian   /   Flight paused','Flight controls')+
@@ -378,8 +339,8 @@ export function panels(name,game,dest,state={}){
 	}
 	if(name==='hail')return frame(heading((t.hostile?'Hostile':'Friendly')+'  /  '+t.name,t.type===15?'Collective':t.type===45?'Telepathic link':t.type===7?'Automated channel':'Captain '+t.captain)+
 		'<div class="comms"><span></span>'+para(game.result)+'</div>'+
-		(t.type===7||t.type===15||t===game.convoy?'':actions(b('topic-1','Local intel'),b('topic-2','Assistance'),b('parley',leverage(s,t)?.[0]||(t.hostile?(t.hp/t.max<.42?'Accept surrender':t.operation?'Weaken to 42% hull':s.reputation<game.truceAt?'Truce · '+game.truceAt+' REP':'Negotiate truce'):t.support?'Supporting':'Request support'),true,t.hostile?s.reputation<game.truceAt:t.support)))+
-		actions(t===game.convoy&&t.departed?b('formation',game.formation?'Break formation':'Match course',true):'',game.encounter&&t!==game.convoy?b('request','Local request · '+game.encounter[0],true):'',b('close','End transmission')))
+		(t.type===7||t.type===15?'':actions(b('topic-1','Local intel'),b('topic-2','Assistance'),b('parley',t.hostile?(t.hp/t.max<.42?'Accept surrender':t.operation?'Weaken to 42% hull':s.reputation<game.truceAt?'Truce · '+game.truceAt+' REP':'Negotiate truce'):t.support?'Supporting':'Request support',true,t.hostile?s.reputation<game.truceAt:t.support)))+
+		actions(game.encounter?'':'',b('close','End transmission')))
 	if(name==='away'){
 		const a=game.discovery,old=s.surveys[game.scanKey]
 		return frame(heading(t.name+'   /   '+s.crew+' officers',a[0])+

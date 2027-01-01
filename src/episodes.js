@@ -1,184 +1,119 @@
-// The Kestrel Convoy — original postwar campaign. Sector numbers follow galaxy.js.
-// A branch resolves before the stage loads, so saves retain the chosen encounter.
-const scan=(sector,title,brief,count=2,field='shear')=>({sector,title,brief,kind:'scan',count,field})
-const land=(sector,title,brief,param=1)=>({sector,title,brief,kind:'away',param})
-const defend=(sector,title,brief,ship,waves)=>({sector,title,brief,kind:'defend',ship,waves})
-const escort=(sector,title,brief,ship,waves)=>({sector,title,brief,kind:'escort',ship,waves})
-const rescue=(sector,title,brief,count,waves,seconds=75)=>({sector,title,brief,kind:'rescue',count,waves,seconds})
-const hunt=(sector,title,brief,type=5,count=1)=>({sector,title,brief,kind:'hunt',type,count})
-const strike=(sector,title,brief,...waves)=>({sector,title,brief,kind:'strike',waves})
-const choice=(sector,title,brief,key,...options)=>({sector,title,brief,kind:'choice',key,options})
-const mines=(sector,title,brief,count=3)=>({sector,title,brief,kind:'mines',count,field:'mines'})
-const branch=(flag,yes,no)=>({flag,yes,no})
-const ep=(title,who,reward,summary,...steps)=>({title,who,reward,summary,steps})
-// The Kestrel Convoy. Each branch has a common exit condition so later
-// briefings only rely on facts the player could have learned on either route.
-const needs=(id,step)=>({...step,requires:id})
-const course=(...routes)=>({routes:routes.map(step=>({...step,finalRoute:true}))})
-export const acts=['The distress call','A way through','Terms of passage','Bring them home']
-export const episodes=[
- ep('The last shuttle','neris',850,
- 'A shuttle just dropped out of warp at Deep Space 9. Her pilot says twelve refugee ships are trapped at Chin’toka. Two Birds-of-Prey followed her here. They’re firing on the station.',
- {sector:0,kind:'siege',title:'Defend Deep Space 9',brief:'Drive off the two raiders so we can reach the shuttle. Lock a raider and close to phaser range. A damaged captain may surrender if you hail them.'},
- rescue(0,'Recover the shuttle crew','The shuttle broke apart. The pilot and her crew ejected in three pods. A third raider is coming back for them.',3,[[5]],85),
- land(0,'Meet the pilot on Derna','The survivors are safe at the Bajoran infirmary on Derna. Ask their pilot, Ilan Tor, how she got past the weapons platforms at Chin’toka.'),
- choice(0,'Who hears the distress call?','Ilan’s mother, Mira, commands the stranded convoy. Six thousand passengers are living on emergency supplies. Ilan has given us the frequency of a gap in the grid. Broadcasting it could bring help, but anyone listening could close the gap.','roll',
- ['Call the relief fleet','Civilian pilots answer. One volunteers to carry supplies on the final run. Cardassian families also recognize the voice issuing the blockade orders.'],
- ['Keep the channel secure','Ilan gives the frequency to Starfleet alone. We can trace the blockade orders without tipping off their sender.'])),
- ep('The cost of passage','tvei',950,
- 'Ilan brought back a recording of the gun platforms. They stopped firing for exactly eleven seconds each time a supply ship passed. If we find out who opens that window, we can get the convoy through.',
- scan(0,'Trace the control signal','Ilan’s shuttle left a copy of the recording in two Bajoran navigation buoys. Compare their timestamps to locate the transmitter.'),
- escort(0,'Protect the relay tender','The signal leads to Cardassia. A Bajoran tender has the original logs aboard. Escort it to the departure lane before the raiders can destroy the evidence.',14,[[5],[6]]),
- branch('roll',scan(1,'Identify the sender','The tender delivered its logs. Match the signal against two military transmitters near Cardassia Prime. Their emissions will drain your weapon batteries.',2,'ion'),land(1,'Interview the signal clerk','The tender delivered its logs. A family who heard the distress call identified a clerk on Rondac III who handled these transmissions. Hear his testimony.'))),
- ep('The man at the controls','vetar',1050,
- 'Gul Venn commanded those platforms during the war. Now he controls them from a stolen patrol ship. He offered to free the convoy if Central Command drops the charges against him for firing on civilian ships during the war. I served under him. I know what he did.',
- mines(1,'Clear the archive approach','Venn mined the route to our military records ship. Destroy the mines from outside the blast radius so we can retrieve the grid plans.'),
- defend(1,'Keep the records ship alive','A scout and a Galor loyal to Venn are closing on the records ship. Keep it intact until the blueprints finish transmitting.',16,[[5],[16]]),
- choice(1,'Choose a way past the grid','The plans show two ways to open a lane. Vetar can sign a maintenance order if we protect his former crew. Otherwise a Ferengi surveyor can help us fool the targeting sensors. Both routes need a working transmitter.','vetar',
- ['Protect Vetar’s crew','Vetar will sign the order and testify against Venn. We need his engineers and their transmitter at Cardassia.'],
- ['Use an independent surveyor','Vetar gives his evidence to the court. DaiMon Orin has a civilian transmitter that can imitate a supply ship. Find him at Ferenginar.'])),
- ep('A borrowed identity','keel',1150,
- 'The grid challenges every approaching ship. We need to send a reply that buys us time to get a rescue vessel through. Once we have a transmitter, we can test the reply against Venn’s outer guns.',
- branch('vetar',
- needs(3,hunt(2,'Catch Venn’s listener','Orin’s transmitter is aboard. A cloaked scout has been copying our test signal at Exchange 39. Expose it before it can warn Venn.')),
- needs(2,mines(1,'Open the maintenance channel','Vetar’s engineers have installed their transmitter. Clear the remaining mines between it and the maintenance relay.'))),
- branch('vetar',scan(2,'Copy a supply ship’s reply','Sample the two ends of the freight lane. Orin can use the timing to make us look like a scheduled delivery.',2,'ion'),
- defend(1,'Send the maintenance order','Protect Vetar’s ship while the engineers register our transmitter with the grid.',16,[[6],[11]])),
- strike(13,'Test the passage at Chin’toka','Take the transmitter to the outer edge of the blockade. Venn has left a patrol and an isolated gun platform there. Clear them so we can test the reply.',[6],[7])),
- ep('Eleven seconds','tarel',1250,
- 'Your reply worked. We got a camera through the outer line before the guns came back on. All twelve ferries are still there. One is venting plasma. I can get a repair crew across if you cover us.',
- defend(13,'Cover the Kumari','The Kumari is launching repair shuttles through the gap. Stop Venn’s patrols from forcing her off station.',10,[[5],[11],[5,6]]),
- rescue(13,'Pull the engineers out','The leaking ferry is stable, but a plasma flash knocked out the last shuttle. Recover its four pods before the pilots run out of air.',4,[[11],[5]],85),
- choice(13,'Allocate the spare power cells','The engineers brought back a damaged sensor recorder. We also have enough power cells for one field team. The Kumari needs a new shield feed. The burn ward needs portable surgical units.','ice',
- ['Refit the Kumari','Tarel stays on duty and promises to cover the talks at Khitomer.'],
- ['Equip the burn ward','The field surgeons join your crew. Rescuing a pod now restores 8 hull points.'])),
- ep('A second lock','sella',1350,
- 'I examined the recorder your engineers saved. Venn has attached Romulan tracking devices to the ferries. The outer guns may ignore you, but those devices will mark any ferry that moves. I know the yard that made them.',
- hunt(11,'Stop the tracking patrol','Meet me at Romulus. Two cloaked scouts are guarding the yard’s stolen equipment. Expose both so my team can reach the records.',44,2),
- land(11,'Recover the tracker plans','The yard is beneath a mine on Remus. Its workers kept a copy of the factory reset codes. Bring those codes back.'),
- choice(11,'Decide who gets the ledger','We have the reset codes. The shipping ledger identifies the Romulan ships that supplied Venn. Sella asks to take the ledger to her own government.','cloak',
- ['Submit the evidence to Starfleet','Starfleet keeps a copy for the trial. The Romulan patrols at Khitomer will treat our rescue ships as intruders.'],
- ['Let Sella handle it','Sella offers safe passage at Khitomer and helps tune our tachyon pulses. Future locks last six seconds longer.'])),
- ep('The price on their heads','korath',1450,
- 'The tracker plans carry a Klingon contract number. Venn paid my countrymen to hunt down any ferry that breaks formation. I can recall those ships, but I need the signed contract before I face the Council.',
- scan(10,'Trace the contract at Qo’noS','The payment was split across three transmitters near the wreckage of Praxis. Sample all three to identify Venn’s paymaster.',3,'pulse'),
- hunt(10,'Intercept the paymaster','Follow the cloaked courier leaving the payment relay. Retrieve the contract from its flight recorder or accept its surrender.',6),
- escort(10,'Escort Korath’s witnesses','The contract lists the pilots Venn hired. Two are willing to testify. Escort their freighter out of the system so they can reach Khitomer.',43,[[11],[5,11]])),
- ep('Safe conduct','shah',1550,
- 'Korath has brought the witnesses to Khitomer. We can use Sella’s reset codes once the witnesses confirm which signals belong to Venn. We also need the surrounding fleets to recognize our relief ships. Venn has sent his remaining mercenaries to stop the talks.',
- branch('cloak',scan(12,'Verify the safe corridor','Sella sent two positions where her patrols will leave us alone. Confirm both before the delegates’ ship approaches.',2,'ion'),strike(12,'Open a lane for the delegates','The patrols refuse to recognize our clearance. Disable the blockade or take their surrender so the delegates can reach Accord Station.',[44],[11,6])),
- defend(12,'Protect the USS Accord','The witnesses are aboard the Accord. Keep her alive through three attacks. If Sella gave us clearance, hail the Romulan scout to make it withdraw.',29,[[11],[44,5],[16,6]]),
- choice(12,'Who commands the rescue?','We used Sella’s codes to switch off the trackers during the hearing. The witnesses identified Venn’s ships. Korath will recall the mercenaries who still obey him. His condition is a seat at the rescue table. Starfleet can instead operate alone with stronger shields.','accord',
- ['Sign the joint rescue charter','Korath gives you his recall code. The allied fleets will share responsibility if the convoy chooses to fly itself out.'],
- ['Retain Starfleet command','Starfleet assigns extra generators. Protected ships gain 55 shield points. The Klingon recall code remains sealed.'])),
- ep('The sick bay','okafor',1600,
- 'With the trackers silent, a medical report finally got through. The plasma leak poisoned the air on three ferries. The passengers cannot survive a long evacuation without treatment. The Solace has a mobile lab. We need Captain Vos and a supply of antidote.',
- needs(4,escort(4,'Escort the hospital ship','The Solace is ready. Escort her past Venn’s ships at the edge of Sol so she can carry the antidote to Chin’toka.',4,[[5],[11]])),
- scan(13,'Find the contaminated ships','Back at Chin’toka, sample the exhaust of the three affected ferries. The readings will tell Doctor Okafor how much antidote to send.',3,'ion'),
- rescue(13,'Receive the critical patients','The antidote is aboard the ferries. Four patients need surgery. Collect their medical pods while the Solace takes cover behind the grid.',4,[[16],[44]],80)),
- ep('A voice from inside','mira',1650,
- 'This is Mira Tor, captain of the Kestrel. Your doctor saved my chief engineer. He says we can open the inner gate ourselves if you repair the control station. I’d like my daughter to hear this. Tell Ilan I kept her seat.',
- land(13,'Board the grid satellite','Beam over to the control satellite at Chin’toka. Look for a way to keep the gate open longer than eleven seconds.'),
- defend(13,'Protect the repair crew','The engineers can repair the controls from their tender. Protect them from the automatic defenses until the manual switches are online.',13,[[7],[16],[7,6]]),
- choice(13,'Wire the emergency circuit','The satellite has one working channel. We can give the ferry captains direct control of the gate or dedicate the channel to emergency transport.','voice',
- ['Connect the ferry bridges','Mira can now talk to approaching ships and coordinate all twelve helms. A joint charter would let her lead the crossing.'],
- ['Reserve the channel for transport','The new transport circuit extends future pod rescue deadlines by 25 seconds. Starfleet will pilot the crossing.'])),
- ep('The missing interlock','keel',1750,
- 'The switches work, but the inner gate still refuses to open. It wants a wartime command key. Venn has one. A duplicate went to the Cardassian depot at Rondac III. Our best chance is to get there before he does.',
- mines(1,'Clear the depot perimeter','Venn has already mined the approach to Rondac III. Destroy all four charges at range.'),
- land(1,'Search the depot on Rondac III','The depot is unguarded. Find the duplicate key or a record of who removed it.'),
- scan(1,'Reconstruct the courier’s route','The key left in a prisoner exchange. Two tracking stations recorded the courier’s departure. Recover the destination from their logs.',2,'shear')),
- ep('The exchange','hollis',1850,
- 'The courier came to Earth. We took the key as evidence during a prisoner exchange. It has been sitting in a sealed case on Luna ever since. I signed the receipt. I’ll get you into the vault.',
- escort(4,'Escort the admiral’s shuttle','Venn’s agents have followed you to Sol. Bring Hollis safely through their patrol to the lunar approach.',28,[[29],[44,6]]),
- land(4,'Retrieve the key on Luna','Meet Hollis inside the exchange vault. Confirm that the key belongs to the grid at Chin’toka.'),
- choice(4,'Release the guard roster?','Another officer can authorize our key in Venn’s place. The roster names him as First Omet, a Jem’Hadar survivor. It also identifies collaborators aboard Venn’s ships. Publicizing it could bring witnesses forward or put them in danger.','annex',
- ['Publish the roster','A civilian rescue crew recognizes one of the names. They offer cover for the hospital ship.'],
- ['Protect the witnesses','The witnesses share Venn’s attack plan in confidence. A Starfleet escort will be waiting when he strikes.'])),
- ep('The second officer','dominion',1900,
- 'I am First Omet. I remained at Chin’toka to guard our wounded. Venn promised to take them home if I kept the inner gate closed. He has taken no one home. Bring the key. We will speak.',
- strike(13,'Reach Omet’s garrison','Break the automatic picket line at Chin’toka. The last turret protects the approach to Omet’s ship.',[7],[7,16]),
- branch('vetar',mines(13,'Clear the prisoner transfer lane','Vetar is due to testify at the tribunal. Without his ship, we must clear the transfer lane ourselves. Destroy the four mines Venn left behind.',4),
- defend(13,'Protect Vetar’s ship','Vetar has kept his word. Protect his Galor while he brings Omet proof that Venn abandoned the wounded.',16,[[16,5],[7]])),
- choice(13,'Omet’s condition','Omet will authorize the key if his wounded leave with the convoy. Starfleet requires a security detail. Omet wants them treated as patients, free to leave when they recover.','omet',
- ['Require a guarded evacuation','Omet signs for his wounded and surrenders. His deputy rejects the agreement and takes command of the garrison.'],
- ['Promise medical neutrality','Omet signs and orders his wing to stand down. He gives the Solace a safe route to the infirmary.'])),
- ep('The first crossing','solace',2000,
- 'Omet has authorized the key. We can open the gate once for a trial run before committing six thousand people. Omet’s wounded will be the first across. If the field closes early, we’ll have seconds to pull them clear.',
- branch('omet',escort(13,'Guide the Solace through','Omet’s ships have stood down. Keep Venn’s remaining pickets away while we cross to the infirmary.',4,[[16],[7,16]]),strike(13,'Break the garrison blockade','Omet’s deputy has sealed off the infirmary. Drive his ships back so we can reach the patients.',[16,11],[17,5])),
- rescue(13,'Catch the medical pods','The field closed early. Five pods are stranded on our side of the gate. Tractor them in before their batteries fail.',5,[[7],[16]],92),
- scan(13,'Locate the override','All five pods are safe. The key worked, but someone closed the gate remotely. Triangulate the source of that command.',3,'shear')),
- ep('Venn’s last offer','neris',2150,
- 'We traced the override to two cloaked ships above Bajor. Venn has been using our own relief network to command the gate. He says he’ll let the convoy go if I erase his trial record. We’re going to cut his connection instead.',
- hunt(0,'Silence the two relays','Find and neutralize both cloaked relay ships near Deep Space 9. That will leave Venn with only the controls on his flagship.',44,2),
- defend(0,'Defend the Solace at Bajor','The Solace brought Omet’s wounded back to Bajor. Venn is attacking her to force our hand. If you signed the charter, hail the D5 with Korath’s recall code.',4,[[5,6],[16,11],[44,16],[16]]),
- rescue(0,'Recover Venn’s defectors','Five members of Venn’s bridge crew have abandoned ship. Bring their pods aboard. They know how to disable his flagship’s override.',5,[[11,5],[16]],80)),
- ep('Bring them home','mira',2600,
- 'Ilan relayed the defectors’ instructions. You have to sever Venn’s control link here at Chin’toka. My captains are standing by. This time we all leave together.',
- scan(13,'Sever Venn’s command link','Return to Chin’toka and transmit the defectors’ cancellation code at all three control nodes. Watch the pulses from the gate.',3,'pulse'),
- defend(13,'Hold the gate against Venn','Protect the USS Sanctuary while she holds the gate open. Venn is leading the last attack. If Mira has a channel, hail the warbird so she can speak to its captain.',33,[[16,44],[7,11],[12],[16,16]]),
- choice(13,'Choose the evacuation plan','Venn’s ships have withdrawn or surrendered. We control the gate. Venn is in custody, but the last automatic defense line still has power. We can clear a narrow lane for the ferries, evacuate everyone by shuttle, or have the captains coordinate a simultaneous crossing.','home',
- ['Cut a lane for the ferries','Mira will lead the ferries single file. Destroy the mines along her route before the first ship moves.'],
- ['Evacuate by shuttle','The passengers will leave their ships behind. Keep the Sanctuary alive while the shuttles ferry everyone across.'],
- ['Let Mira lead all twelve ships','The allied patrols will follow Mira’s signals. Fly beside the Kestrel as the whole convoy crosses together.']),
- course(mines(13,'Clear the last minefield','Destroy the four mines blocking the lane. Mira will bring the ferries through as soon as you give the all clear.',4),
- defend(13,'Cover the shuttle flights','Hold off the remaining automatic platforms until every passenger is aboard the Sanctuary.',33,[[7],[7,7]]),
- escort(13,'Fly with the Kestrel','Stay with Mira’s ship through the last two lines of automatic defenses. The other eleven captains are following her lead.',14,[[7],[7]])))
-]
-export const landingReports={
- 'Meet the pilot on Derna':['Ask Ilan to replay the flight','Recover the shuttle recorder','Ilan taps the arm of her chair eleven times. “That’s how long the guns stopped for a freighter. I flew in its shadow until we reached open space.”','A recording shows a supply ship sailing through the gun line. Ilan’s shuttle is tucked behind its engines. The guns fall silent for eleven seconds.'],
- 'Interview the signal clerk':['Offer the clerk asylum','Secure his dispatch log','The clerk names Gul Venn. His orders admit cargo ships but forbid passenger traffic in either direction.','The ledger shows Gul Venn signing every transit order since the war ended.'],
- 'Recover the tracker plans':['Interview the shift foreman','Enter the sealed workshop','The foreman kept a set of maintenance codes as insurance. Beside each tracker serial number is a Klingon contract number.','The factory reset codes are still on a test console. Somebody paid for installation through a Klingon broker.'],
- 'Board the grid satellite':['Consult the duty engineer','Enter the damaged control room','Venn cut the remote controls. The duty engineer shows you a manual circuit that can bypass the timer.','Under the melted conduits, the emergency controls are intact. One severed cable links them to the gate.'],
- 'Search the depot on Rondac III':['Review the custody register','Break into the command vault','A prisoner exchange officer signed for the key. His flight plan has been removed. Two tracking stations watched him depart.','The case is empty except for a prisoner transfer receipt. Two tracking station stamps are visible on the back.'],
- 'Retrieve the key on Luna':['Ask Hollis to open the vault','Bypass the damaged seal','Hollis finds two handprints on the key. One belongs to Venn. The other is a Jem’Hadar officer’s. Venn disabled his own signature on this copy. We need the other officer.','Venn revoked his own authorization on this copy. Only his deputy, a Jem’Hadar first, can still sign for it.'],
- 'Inspect the cold room on Luna':['Consult the pharmacy records','Recover the frozen cultures','The antidote still exists. A medical freighter is collecting the stock when thieves cut its moorings.','The sealed samples are viable. Raiders have boarded the loading bay to steal the remaining doses.'],
- 'Visit the dreamer':['Read both journals','Enter the dream','The last sentence in one journal is the first in the other. The child in the letter is alive.','A former host gives you an envelope. When you wake, the address is still on the tip of your tongue.']
+// Prologue: The Academy Exchange & Act 1: The Sleeper Trail
+// Clean replacement of the legacy campaign. Sector indices map to galaxy.js.
+// 0: Bajor (Border Hub), 3: Betazed (Vega Rim), 4: Sol (Earth Spacedock),
+// 6: Andoria (Frontier Outpost), 9: Trill (Neutral Trade Corridor), 12: Khitomer (Raskor Nebula).
+
+export const acts=['Prologue · The Academy Exchange','Act 1 · The Sleeper Trail']
+
+export const scripts={
+	beat1:[
+		['vance','Hold station at four hundred meters, Helm. Drop shields and signal the Vorn we’re clear for transport.','Beat 1 · Station-Keeping'],
+		['korag','Shields lowered, Captain Vance. Look after these two, eh? First Klingon cadets from our sector heading to Starfleet Academy in six years. Don’t let them grow soft on Earth rations.','IKS Vorn · Viewscreen'],
+		['vance','No promises, Korag. Commander—you’re overseeing the exchange. Energize when ready.'],
+		['chen','First cadet locked in… Cadet K’Tesh is aboard, Transporter Room Two. Cycling back for the second recruit now—'],
+		['chen','Wait—Captain! Massive antimatter containment spike inside the Vorn’s engineering hull! Their warp core safeties just went completely offline!','Alert',true],
+		['korag','What is the meaning of—Engineering, report! Who is in main—','Static',true]
+	],
+	beat2:[
+		['maris','Direct shockwave impact! No shields—deck one took a plasma surge! Main power is down to twenty percent!','Red Alert · Hull 45%',true],
+		['chen','Captain Vance is down! Medical to the bridge—he’s gone! Commander… you have the conn!','Bridge Hit',true]
+	],
+	beat3:[
+		['chen','Klingon signatures decloaking through the debris! One heavy dreadnought, two escorts—weapons hot!','Contacts Decloaking',true],
+		['kvarn','Look closely at the wreckage of your “peace,” Starfleet. The High Council grows fat on Federation handshakes while the Empire rots—turning warriors into Starfleet pets. No more. My House sits on every deck, in every fleet, waiting for my signal. The Khitomer Accords die today. I will tear the crown from Qo’noS… and then I will burn the Federation to ash.','Forced Broadcast · IKS Bloodfang',true],
+		['maris','Commander, forget him—we’re dead in the water if we don’t move! Thrusters and emergency shields are back online. I’m routing what little juice we have to your helm!']
+	],
+	beat4a:[
+		['maris','Raise shields (R) and dump power to Engines (6) or Shields (4)! Stay out of that dreadnought’s forward disruptor arc while I get phasers back online!','Evade & Route Power',true]
+	],
+	beat4b:[
+		['chen','Primary phaser arrays are back! The Birds-of-Prey are closing on our nacelles—cycle targets (Tab) and clear those escorts (Space)!','Phasers Online',true]
+	],
+	beat4c:[
+		['maris','Ventral torpedo pod is hot! Shift power to Weapons (5) and hammer that bastard’s forward shields (Q)!','Torpedo Pod Online',true]
+	],
+	beat4d:[
+		['chen','Long-range sensors picking up three Starfleet warp signatures—the border patrol heard our distress beacon! ETA ninety seconds!'],
+		['kvarn','Hmph. Teeth in a dead ship. Well fought, First Officer. Remember the name House Korath—next time, I won’t leave scraps.','IKS Bloodfang · Retreating'],
+		['maris','He’s gone… warp core’s barely holding together, Commander. Set course for Sol—we need Spacedock.']
+	],
+	beat5:[
+		['halstead','We held the memorial for Captain Vance and the twenty-one crew we lost an hour ago. You brought the Meridian home when she had no business surviving. Effective immediately, you’re promoted to Captain.','Earth Spacedock · Debriefing'],
+		['halstead','Now here’s the ugly truth. Forensics confirmed a House Korath sleeper engineer pulled the Vorn’s safeties. We briefed the Klingon High Council—and they’re paralyzed by paranoia. Nobody trusts their own First Officer. If I send heavy cruisers across the border hunting K’Varn, the Council will panic and declare war on us themselves.'],
+		['halstead','The Meridian is locked in Spacedock for six months of frame rebuilds. What I can give you is an off-the-books mandate—and Bay Four. She’s an aging Oberth-class. Small, quiet, and beneath the High Council’s notice. Follow the sleeper trail, break House Korath’s cells across the frontier, and earn the REP for heavier hulls. You’re also cleared to spend Gold-Pressed Latinum in neutral space.'],
+		['ktesh','With respect, Admiral—requesting assignment to the Captain’s ship. My fellow cadet died on the Vorn because of House Korath’s dishonor. I know their house ciphers, their staging customs, and their smuggling routes. If we are hunting traitors… you need a Klingon on comms.'],
+		['halstead','Granted. Good hunting, Captain. Don’t let Vance’s death go unanswered.']
+	],
+	m11_intro:[
+		['ktesh','Captain, I ran a deep forensic sweep on the Vorn’s last telemetry. Milliseconds before the core blew, someone transmitted a compressed burst on an old Klingon courier band—bounced through a civilian Bajoran relay two jumps out. Check the Star Map (M) and follow it.','Mission 1.1 · Ghost Signal']
+	],
+	m11_distress:[
+		['rakan','Mayday! Any Federation vessel—Arkonian raiders jumped us right off the relay buoy! They’re not after cargo, they’re firing straight at our comms array!','Distress Call',true],
+		['ktesh','They’re trying to scrub the relay logs before we can read them. Intercept those Arkonians!']
+	],
+	m11_vell:{
+		who:'vell',title:'Dockmaster Vell · Relay Logs',
+		text:'Appreciate the rescue, Starfleet, truly. But if you want private relay logs? That brings ugly attention down on my port. Either slip me 250 latinum to cover my “security expenses,” or file a request with Bajoran customs and wait six weeks.'
+	},
+	m11_vell_bribe:[
+		['vell','Pleasure doing business with a practical Captain. Logs transmitted—and consider yourself a friend of the dock. Ten percent off local latinum services from now on.']
+	],
+	m11_vell_rank:[
+		['vell','Fine, fine—take your logs! Just don’t expect me to warn you about who else is watching this buoy!'],
+		['ktesh','Ambush! More raiders dropping out of warp right off the dock ring!','Ambush!',true]
+	],
+	m12_intro:[
+		['ktesh','The relay logs point here—a dead-drop beacon tucked inside the Vega Rim debris field. House Korath uses non-Klingon cutouts to move sleeper credentials so Starfleet scanners never flag a Klingon warp signature.','Mission 1.2 · Dead Drop']
+	],
+	m12_pod:{
+		who:'ktesh',title:'Booby-Trapped Courier Pod',
+		text:'Sensor sweep detects a plasma relay wired directly to the courier pod’s databank. How do you want to pull the manifest?'
+	},
+	m12_ambush:[
+		['ktesh','Cloaking distortion—bearing zero-four-zero! A Korath Bird-of-Prey! Watch your rear arc, Captain—if they get behind us, shift power to Engines (6) and break their lock!','Cloaked Ambush!',true]
+	],
+	m12_done:[
+		['ktesh','Got the manifest! This isn’t just sleeper credentials—it’s a fuel ledger. Klingon D5 Tankers are hauling “agricultural plasma” through the Neutral Trade Corridor right now. Nobody puts a Bird-of-Prey escort on farm fuel.']
+	],
+	m13_intro:[
+		['ktesh','There’s the convoy—two D5 Tankers running under false merchant transponders. If we destroy both, we pull fragments from the black boxes. Or cripple a tanker below 30% hull without blowing it up, fly close, and press E to beam over and grab their sleeper roster intact.','Mission 1.3 · Blood & Dilithium']
+	],
+	m13_done:[
+		['ktesh','Captain—bad news. Look at the destination code on those fuel cells. It’s not going to a Klingon fleet. A sleeper cell is already inside the Andorian Frontier Outpost… and they just armed a warp-core detonator identical to the one that killed the Vorn.','Urgent',true]
+	],
+	m14_intro:[
+		['shran','Starfleet! Good timing—these Korath dogs jumped our patrol out of nowhere! Help us pin down that D5!','Active Firefight',true],
+		['ktesh','Wait—ignore the D5! Look at Contacts (C)—that Klingon Freighter isn’t fighting! Its cargo hold is glowing with an overloaded antimatter signature! Stop it before it reaches the station!','Bomb Run!',true]
+	],
+	m14_done:[
+		['shran','You just saved four hundred lives, Captain. The Imperial Guard won’t forget it—and we pulled a clean warp-trail off that D5 before it blew. They jumped straight out of the Raskor Nebula. Whoever’s running this frontier cell is hiding right in there.']
+	],
+	m15_intro:[
+		['grak','So—the little Starfleet gnat who spoiled my fuel run and ruined my fire-ship. Lord General K’Varn told us to watch for the Meridian’s surviving First Officer. I expected a real warship… not a science shuttle!','IKS Iron Maw · Boss',true],
+		['ktesh','Grak is one of K’Varn’s inner recruiters! Stay sharp—his D5 is running faster cloak cycles than standard spec.']
+	],
+	m15_phase2:[
+		['grak','Hah! Taste the new gifts of House Korath! Your precious Federation shields mean nothing!','Energy Dampener Pulse!',true],
+		['ktesh','Captain—that wasn’t a Klingon disruptor! That energy-dampening signature matches Breen or unknown off-quadrant harmonics! How did Korath get hold of that?!','Unknown Tech!',true]
+	],
+	m15_done:[
+		['ktesh','Grak’s cell is finished, Captain. And we’ve got an intact piece of whatever fired that shield-draining pulse.'],
+		['halstead','Outstanding work, Captain. You’ve broken House Korath’s grip on the border—and earned full Tier-2 Command Clearance. Starfleet yards now have Intrepid and Constitution-refit hulls cleared for your REP.','Priority Subspace · Act 1 Complete'],
+		['halstead','Bring that dampener shard to our Daystrom tech team when you’re ready—and check your frontier comms. With the border stabilizing, independent captains are already asking for your help. If House Korath is cutting deals with the Breen… Act One was just the warm-up.']
+	]
 }
-export const calls=[
- [0,ep('A seat by the window','neris',600,'We found an unaccompanied boy on the promenade. He says his parents were right behind him. Their combadge is answering from outside the station.',
- scan(0,'Follow the combadge','Compare the signals reaching the two antennas behind the passenger terminal to locate the missing shuttle.',2,'ion'),
- rescue(0,'Find the boy’s parents','The shuttle was hit during the raid. His parents are in two failing lifeboats. Tractor both aboard.',2,[[5]]),
- choice(0,'Three fares','The family are together again. Their tickets expired while they were adrift. A cargo captain has room for them if you can arrange passage.','fares',['Vouch for the family','The boy falls asleep before the ship clears the pylons. The grateful captain sends a spare cargo rack. +2 hold.'],['Call the relief office','The family gets passage on the next relief flight. +12 Bajoran standing.']))],
- [1,ep('The engineers’ bargain','vetar',800,'My maintenance engineers deserted when they learned who Venn was shooting at. He found their hiding place. Get them to safety and their transmitter is yours.',
- mines(1,'Open a path to the engineers','Destroy the mines around the engineers’ refuge at Cardassia. Their shuttle cannot take off until the lane is clear.'),
- escort(1,'Escort the engineering team','Bring the shuttle through Venn’s patrol. The transmitter and the only people who can service it are aboard.',28,[[5],[6]]),
- choice(1,'Where can they work safely?','The engineers install the transmitter on Meridian. They want to keep working, but they cannot go back to their old posts.','grain',['Arrange civilian postings','A Cardassian dockmaster hires them to repair refugee transports. +12 Cardassian standing.'],['Offer them a berth','They join engineering and reorganize your cargo racks. +2 hold.']))],
- [2,ep('Terms of salvage','orin',900,'I can lend you a survey transmitter. One small problem. My partner sold it to a privateer while it was still attached to my launch. Find him and I will sign it over.',
- hunt(2,'Catch the privateer','A cloaked Bird-of-Prey is towing Orin’s survey launch near Ferenginar. Flush it out and recover the launch.',6),
- scan(2,'Calibrate the transmitter','The transmitter survived. Compare its signal to two known navigation beacons so it can send a convincing reply.',2,'shear'),
- choice(2,'Settle the salvage claim','Orin signs over the working transmitter. He asks who should keep the navigation data from its last survey.','lens',['Share it with the observatory','The astronomers use the data to improve your sensors. +4 seconds on tachyon locks.'],['Grant Orin an exclusive license','Orin sells new charts and honors his promise. +12 Ferengi standing.']))],
- [4,ep('The last batch','solace',1050,'A plasma leak is treatable if you have the right antidote. Our last batch was recalled. The pharmacy on Luna has the original cultures, but someone just broke into its vault.',
- land(4,'Inspect the cold room on Luna','Find a viable sample at the lunar pharmacy. Our medical lab can grow enough antidote for several ships.'),
- defend(4,'Guard the Solace','Smugglers are coming for the cultures. Keep the hospital ship safe while our pharmacists finish the new batch.',4,[[6],[11]]),
- choice(4,'After the emergency','The Solace has enough antidote. The pharmacy’s engineer exposed the theft. She cannot go back until the smugglers are caught.','nurse',['Invite her aboard','She improves your hull repair systems. Each recovered pod restores 6 hull.'],['Relocate her to Earth','She trains Starfleet pharmacists to grow the cultures. +12 Federation standing.']))],
- [6,ep('Race the sunrise','tarel',950,'A courier claims no Starfleet captain can keep pace with him. I have bet my entire leave allowance that you can. There is one complication. Pirates.',
- escort(6,'Shadow the courier','Stay in formation while the courier runs the blockade.',10,[[5],[11,5]]),
- rescue(6,'Recover the losing team','The other racers have ejected. Get the three capsules before the ice front arrives.',3,[[6]],55),
- choice(6,'The finish line','The race committee wants to disqualify the pilots who stopped to help.','race',['Appeal the result','The rescuers share first place. +12 Federation standing.'],['Start a rescue league','Their training cuts emergency response time. +15 seconds for pod rescues.']))],
- [9,ep('The second handwriting','dax',1150,'Someone has been finishing my journal in my sleep. The handwriting belongs to a former host. The final page is a star chart.',
- scan(9,'Read the chart','Extract three coordinates from the carrier noise.',3,'pulse'),
- land(3,'Visit the dreamer','On Betazed, ask a telepath to separate two sets of memories.',0),
- choice(3,'An unfinished letter','The writing is a farewell to a child who is now an old woman.','letter',['Deliver it privately','She donates a field stabilizer. +15 transport shields.'],['Ask to publish it','The family agrees. The archive brings other hosts forward. +12 Federation standing.']))],
- [10,ep('A song for cowards','korath',1250,'The only survivor of my old crew has refused his statue. He says our glorious victory was a rescue mission. Find the wreck and prove him right.',
- hunt(10,'Unmask the grave robbers','A cloaked salvage tug is picking the battle recorder clean.',5),
- mines(10,'Free the recorder','Destroy the mines guarding the battle recorder. Keep your ship clear of the blast.'),
- choice(10,'A different song','The recorder holds the names of forty enemy children rescued from the burning deck.','song',['Sing their names','The house adopts them as kin. +12 Klingon standing.'],['Honor the engineer','Her descendants share a power shunt. +15 transport shields.']))],
- [11,ep('No such ship','sella',1500,'A freighter is about to cross the border. According to my government it does not exist. According to its captain, it is losing atmosphere.',
- rescue(11,'Pull the defectors out','Recover four pods while the border police close in.',4,[[44],[6]],70),
- escort(12,'Deliver the witnesses','Take their transport across the last stretch to Accord Station.',14,[[11],[44,6]]),
- choice(12,'Blank papers','The defectors ask for new names. The Senate wants their testimony.','papers',['Grant asylum','Their engineer joins your crew. +4 seconds on tachyon locks.'],['Arrange a closed hearing','The tribunal protects the witnesses. +12 Romulan standing.']))]
-].map(([sector,data])=>({...data,sector}))
-export const phenomena=[
- ['Graviton well','shear','The well pulls on your helm. Counter its drift while the science team samples two lobes.'],
- ['Polaron squall','ion','Polaron discharges sap phaser energy. Take readings at both nodes while your weapons recharge between passes.'],
- ['Chroniton surf','pulse','A shock front crosses each node every eight seconds. Start a scan just after each wave passes.']
+
+export const missionDefs=[
+	{id:'prologue',type:'campaign',sector:12,title:'Prologue · The Academy Exchange',brief:'Survive the House Korath ambush at the Khitomer Border Buoy and bring USS Meridian home to Sol.'},
+	{id:'m1_1',type:'campaign',sector:0,title:'1.1 · Ghost Signal',brief:'Warp to Bajoran Border Hub (Bajor), repel the Arkonian raiders, and recover the relay logs from Dockmaster Vell.'},
+	{id:'m1_2',type:'campaign',sector:3,title:'1.2 · Dead Drop at Vega Rim',brief:'Warp to Vega Rim (Betazed), board the booby-trapped courier pod [E], and survive the cloaked ambush.'},
+	{id:'m1_3',type:'campaign',sector:9,title:'1.3 · Blood & Dilithium',brief:'Intercept the D5 Tankers in the Neutral Trade Corridor (Trill). Disable one below 30% hull & board [E] for the full dossier, or destroy both.'},
+	{id:'m1_4',type:'campaign',sector:6,title:'1.4 · Silent Running',brief:'Warp to Andorian Frontier Outpost (Andoria) and stop the rigged Klingon Freighter before it hits the station!'},
+	{id:'m1_5',type:'campaign',sector:12,title:'1.5 · The Viper’s Nest',brief:'Enter the Raskor Nebula (Khitomer), defeat Commander Grak’s IKS Iron Maw, and recover the unknown dampener shard.'}
 ]
-export const anomaly=(sector,turn)=>{
- const [title,field,brief]=phenomena[(sector+turn)%phenomena.length]
- return ep(title,'tvei',400,'Uncharted subspace activity off the shipping lane. No power signature, no distress signal. Shall we investigate?',
- scan(sector,'Sample the '+title.toLowerCase(),brief,2,field),
- choice(sector,'A signal in the noise','Something inside the field has repeated our sensor pulse, including the serial number of our probe.','rift'+sector,
- ['Answer gently','An unfamiliar constellation appears on the viewscreen. The local survey team receives a copy. +6 local standing.'],
- ['Recover the probe','Engineering recycles its intact power cells. Full shield and phaser charge.']))
-}
+
+// Kept empty/minimal so legacy imports never break while the old campaign is gutted.
+export const calls=[]
+export const landingReports={}
+export const episodes=[]
+export const anomaly=()=>null

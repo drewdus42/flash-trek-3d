@@ -62,6 +62,17 @@
 	</div>
 	<button id="dock" data-action="dock"><kbd>F</kbd> Dock</button>
 </div>
+<div id="redAlert" hidden></div>
+<div id="bombHud" hidden><small>RIGGED FREIGHTER DISTANCE TO STATION</small><b id="bombDist"></b><div class="bar"><i id="bombBar"></i></div></div>
+<div id="dialogBox" hidden role="dialog" aria-live="polite">
+	<div id="dlgPortrait"></div>
+	<div class="dlg-body">
+		<div class="dlg-top"><small id="dlgMeta"></small><span class="dlg-wave" aria-hidden="true"></span></div>
+		<strong id="dlgTitle" hidden></strong>
+		<p id="dlgText"></p>
+		<div id="dlgActions"></div>
+	</div>
+</div>
 <div id="notice" role="status"></div>
 <button id="commBanner" data-action="log" hidden aria-live="polite"><span class="comm-wave" aria-hidden="true"></span><div><small id="commMeta"></small><strong id="commTitle"></strong><p id="commText"></p></div></button>
 <div id="powerWheel" hidden>

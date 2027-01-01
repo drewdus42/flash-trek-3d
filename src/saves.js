@@ -2,8 +2,8 @@ import {classes,replacements,OBERTH} from './catalog.js'
 import {systems,rank,makeSave} from './galaxy.js'
 
 export const SLOT_COUNT=3
-const ACTIVE_KEY='meridian.exchange.active'
-const slotKey=i=>'meridian.exchange.slot.'+i
+const ACTIVE_KEY='meridian.exchange.v2.active'
+const slotKey=i=>'meridian.exchange.v2.slot.'+i
 
 function storageGet(k){
 	try{return localStorage.getItem(k)}catch{return null}
@@ -16,7 +16,7 @@ function storageRemove(k){
 }
 // Retire only this game's former campaigns on this origin.
 try{
-	for(const prefix of ['meridian.convoy','meridian.muster','meridian.echo.v2','meridian.patrol.v1']){
+	for(const prefix of ['meridian.convoy','meridian.muster','meridian.echo.v2','meridian.patrol.v1','meridian.exchange']){
 		storageRemove(prefix)
 		storageRemove(prefix+'.active')
 		for(let i=0;i<SLOT_COUNT;i++)storageRemove(prefix+'.slot.'+i)

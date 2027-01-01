@@ -98,6 +98,11 @@ export function buildView(renderer){
 	}
 	const burst=flare(0xb5ebff,76)
 	scene.add(burst)
+	const waveGeo=new T.RingGeometry(0.85,1.0,48).rotateX(-Math.PI/2)
+	const waveMat=new T.MeshBasicMaterial({color:0x4ce6ff,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false,blending:T.AdditiveBlending})
+	const waveMesh=new T.Mesh(waveGeo,waveMat)
+	waveMesh.visible=false
+	scene.add(waveMesh)
 	function screen(t,y=t.y||0){
 		temp.set(t.x,y,t.z).project(camera)
 		return [(temp.x+1)*innerWidth*.5,(1-temp.y)*innerHeight*.5,temp.z]
@@ -160,7 +165,33 @@ export function buildView(renderer){
 				if(o.isSprite)o.scale.setScalar(6+1.4*Math.sin(clock*4))
 				else {o.material.uniforms.t.value=game.field?.clock||0;o.position.y=-2.5}
 			}
-			if(id!=null&&!t.kind)shields(o,t,!warp&&(t!==p||game.shields),t===p)
+			if(id!=null&&!t.kind){
+				shields(o,t,!warp&&(t!==p||game.shields),t===p)
+				if(t!==p&&t.cloakAlpha!=null&&t.cloakAlpha<0.999){
+					o.traverse(ch=>{
+						if(ch.isMesh&&ch.material){
+							const mats=Array.isArray(ch.material)?ch.material:[ch.material]
+							for(const mat of mats){
+								if(mat.userData?.isShield)continue
+								mat.transparent=true
+								mat.opacity=clamp(t.cloakAlpha,0,1)
+							}
+						}
+					})
+				}else if(t!==p&&t.cloakAlpha===1&&o.userData.cloaked){
+					o.traverse(ch=>{
+						if(ch.isMesh&&ch.material){
+							const mats=Array.isArray(ch.material)?ch.material:[ch.material]
+							for(const mat of mats){
+								if(mat.userData?.isShield)continue
+								mat.opacity=1;mat.transparent=false
+							}
+						}
+					})
+					o.userData.cloaked=false
+				}
+				if(t!==p&&t.cloakAlpha!=null&&t.cloakAlpha<0.999)o.userData.cloaked=true
+			}
 			if(t.tractor){
 				if(!beams.has(t)){const b=tractor();scene.add(b);beams.set(t,b)}
 				const b=beams.get(t);b.visible=!warp
@@ -176,6 +207,12 @@ export function buildView(renderer){
 		}
 		burst.position.copy(models.get(p).position);burst.position.y+=4
 		burst.visible=fx.flash>.005;burst.material.opacity=fx.flash
+		if(game.pulseWave){
+			waveMesh.visible=true
+			waveMesh.position.set(game.pulseWave.x,1,game.pulseWave.z)
+			waveMesh.scale.setScalar(Math.max(1,game.pulseWave.r))
+			waveMat.opacity=clamp(game.pulseWave.alpha,0,1)*0.85
+		}else{waveMesh.visible=false}
 	}
 	function render(game,dt,clock,menu,warp,course,bank,zoom){
 		const p=game.player,s=game.save
@@ -184,8 +221,10 @@ export function buildView(renderer){
 		const shipZoom=clamp(Math.sqrt(16.5/framingSize(s.ship)),.85,1.6)
 		const desiredZoom=(menu==='dock'||menu==='yard' ? .83 : zoom*shipZoom)*Math.min(1,camera.aspect*.87)
 		camera.zoom+=(desiredZoom-camera.zoom)*(dt>0 ? 1-Math.exp(-dt*7) : 1)
-		camera.position.set(p.x,81,p.z+58.6)
-		camera.lookAt(p.x,0,p.z)
+		const shk=game.shake||0
+		const sx=shk?(Math.random()-.5)*shk*3.2:0,sz=shk?(Math.random()-.5)*shk*3.2:0
+		camera.position.set(p.x+sx,81,p.z+58.6+sz)
+		camera.lookAt(p.x+sx*.4,0,p.z+sz*.4)
 		camera.updateProjectionMatrix();camera.updateMatrixWorld()
 		key.color.set([0xffdfbd,0xb4e7ff,0xf9ceff][game.system.palette])
 		sky.aspect.value=camera.aspect;sky.time.value=clock;sky.warp.value=fx.tunnel

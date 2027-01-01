@@ -1,5 +1,5 @@
 import {displaySize,stationSize,METRES} from './catalog.js'
-import {missionTarget,objective} from './operations.js'
+import {campaign,missionTarget,objective} from './operations.js'
 import {hullImpact} from './collision.js'
 import {dist,clamp,MAP_SCALE} from './simulation.js'
 const $=s=>document.querySelector(s)
@@ -105,15 +105,35 @@ export function createHud(screen,rocks){
 		text('#repCount',String(game.save.reputation))
 		text('#latCount',String(game.save.latinum||0))
 		text('#order',game.mission)
-		const order=objective(game.save),goal=missionTarget(game),local=game.field
-		const shortcut=!order?'Open log':game.save.voyage.records[game.save.voyage.active]?.failed?'Retry in log':
-			order.kind==='support'?'View assignment':!local?'Plot course':order.kind==='choice'?'Issue orders':!goal?'Open log':
+		const order=objective(game.save),goal=missionTarget(game),local=order&&order.sector===game.save.sector
+		const stage=campaign(game.save).stage
+		const shortcut=!order?'Open log':
+			!local&&stage!=='p_beat1'?'Plot course':
+			!goal?'Open log':
+			goal.disabled&&dist(goal,p)<=22?'Board [E]':
+			goal.kind==='pod'&&goal.boardable&&dist(goal,p)<=28?'Board [E]':
+			goal.kind==='station'&&game.nearDock?'Dock [F]':
 			goal.kind==='mine'?(dist(goal,p)>28?'Target mine':'Fire on mine'):
-			goal.field==='hunt'&&dist(goal,p)<=48?'Tachyon pulse':
 			goal.kind==='world'&&dist(goal,p)<=goal.radius+20?'Away team':
-			goal.kind==='beacon'&&dist(goal,p)<=20&&goal.field!=='strike'?game.shields?'Scan · shields down':'Scanning…':
-			goal===game.convoy&&order.kind==='escort'?'Join formation':goal.kind==='pod'?'Intercept pod':goal.hostile?'Approach target':'Set course'
+			goal.kind==='pod'?'Intercept pod':goal.hostile?'Approach target':'Set course'
 		text('#missionAction',shortcut)
+		const ra=$('#redAlert');if(ra)ra.hidden=!game.redAlert
+		const bh=$('#bombHud')
+		if(bh){
+			const bomb=game.bombFreighter
+			if(bomb&&bomb.hp>0&&game.port){
+				bh.hidden=false
+				const dM=Math.round(dist(bomb,game.port)*25)
+				text('#bombDist',dM+'m')
+				const pct=clamp(100*(1-dist(bomb,game.port)/320),4,100)
+				$('#bombBar').style.width=pct+'%'
+			}else bh.hidden=true
+		}
+		// Prologue staged HUD highlight pulse
+		$('#defense')?.classList.toggle('hud-pulse',stage==='p_beat4a'&&!game.shields)
+		$('#power')?.classList.toggle('hud-pulse',stage==='p_beat4a')
+		$('#laser')?.classList.toggle('hud-pulse',stage==='p_beat4b')
+		$('#missile')?.classList.toggle('hud-pulse',stage==='p_beat4c')
 		text('#progress',game.attacked?(game.offline?'Offline':Math.ceil(game.save.attacks[game.save.sector])+'%'):'')
 		const sel=game.target||game.port||game.bodies[0]
 		text('#team',sel.hostile?'Hostile':sel.kind||'Friendly')
@@ -159,7 +179,7 @@ export function createHud(screen,rocks){
 		triangle(c,m+(radius+7)*Math.cos(heading),n+(radius+7)*Math.sin(heading),heading+Math.PI/2,6,cyan)
 		for(const t of game.contacts){
 			const hostile=t.hostile,active=game.target===t,port=t.kind==='station',world=t.kind==='world',drop=t.kind&&!world&&!port
-			const color=hostile?red:drop||t.operation?gold:cyan
+			const color=t.disabled?gold:hostile?red:drop||t.operation?gold:cyan
 			let [x,y,depth]=screen(t)
 			const len=dist(t,p),dim=port?stationSize(t.type):t.type!=null?displaySize(t.type):world?t.radius*1.7:3
 			const rad=clamp(dim*scale*.58*100/Math.max(40,100-(t.z-p.z)*.586-(t.y||0)*.81),15,w*.2)
@@ -215,13 +235,13 @@ export function createHud(screen,rocks){
 					ring(c,x,y,rad,color,1.7,a-.19,a+.19)
 				}
 				const above=clamp(y-rad-8,36,h-26)
-				label(c,t.name.toUpperCase(),x,above-9,w<760?10:12,hostile?'#ff9886':'#cdf5ff')
+				label(c,t.disabled?'BOARD [E] · '+t.name.toUpperCase():t.name.toUpperCase(),x,above-9,w<760?10:12,t.disabled?gold:hostile?'#ff9886':'#cdf5ff')
 				if(!t.kind){
 					line(c,x-32,above,x+32,above,'#251e26',5)
 					line(c,x-32,above+1,x-32+64*t.hp/t.max,above+1,color,2)
 					line(c,x-32,above-2,x-32+64*t.shield/t.limit,above-2,cyan,2)
 				}
-				label(c,distance(len),x,y+rad+15,11,hostile?'#ffb7a6':cyan)
+				label(c,distance(len),x,y+rad+15,11,t.disabled?gold:hostile?'#ffb7a6':cyan)
 				c.restore()
 			}else if(port){
 				const cy=y-rad*.92

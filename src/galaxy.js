@@ -1,6 +1,6 @@
 import {assignmentReward} from './progression.js'
 import {OBERTH} from './catalog.js'
-import {contractTemplates} from './story.js'
+const HERO_PROLOGUE=8
 // Schematic Alpha/Beta chart. The positions are fractions of the plot, not light years.
 export const factions=['Federation','Bajoran','Cardassian','Ferengi','Klingon','Romulan','Borg','Dominion','Species 8472']
 export const systems=[
@@ -26,16 +26,17 @@ export function route(from,to,aspect=2){
 	return {x:x/length,y:-y/length,angle:Math.atan2(x,y/.8102)}
 }
 export function makeSave(){
-	return {sector:0,reputation:0,latinum:0,ore:0,parts:0,ship:OBERTH,owned:[OBERTH],power:0,grid:0,drive:0,crew:12,
-		chapter:0,ending:'',turn:0,rep:[12,8,0,0,0,0],log:[],visited:[0],surveys:{},attacks:{0:100,6:100,13:100,3:100,8:100},fallen:[],wins:0,
-		job:null,contacts:{},choice:[],lowered:false,merit:0,perks:[],fleet:{},store:{},seen:[]}
+	return {sector:12,reputation:0,latinum:0,ore:0,parts:0,ship:HERO_PROLOGUE,owned:[HERO_PROLOGUE],power:0,grid:0,drive:0,crew:12,
+		chapter:0,ending:'',turn:0,rep:[12,8,0,0,0,0],log:[],visited:[12],surveys:{},attacks:{},fallen:[],wins:0,
+		job:null,contacts:{},choice:[],lowered:true,merit:0,perks:[],fleet:{},store:{},seen:[]}
 }
 export function offer(s,type){
 	const other=(s.sector+1+(s.turn*3+type*4+s.sector)%13)%systems.length
 	const ports=systems.filter(a=>a.port&&a.id!==s.sector)
 	const id=type===0?ports[(s.turn*3+s.sector)%ports.length].id:type===2?Number(Object.keys(s.attacks)[0]??other):other
-	const sys=systems[id],pool=contractTemplates[type],[name,tpl]=pool[(s.turn===0&&type===0)?0:(s.turn+s.sector+type*3)%pool.length]
-	const desc=tpl.replace('{port}',sys.port).replace('{sat}',sys.satellite).replace('{sys}',sys.name)
+	const sys=systems[id]
+	const name=['Medical run','Field survey','Relief patrol','Search and rescue'][type]
+	const desc=['Deliver vaccines to '+sys.port,'Survey '+sys.satellite,'Break siege at '+sys.name,'Recover escape pod at '+sys.name][type]
 	return {type,id,name,desc,reward:assignmentReward[type]}
 }
 export const anomalies=[

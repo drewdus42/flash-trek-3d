@@ -1,8 +1,7 @@
 import {fleetReward,latinumReward,assignmentAt,assignmentReward,upgradeAt,nextCommand} from './progression.js'
 import {footprint,contact,hullImpact} from './collision.js'
-import {campaign,objective,setup,advance,missionTick,guidance,recover,leverage,explodeMine} from './operations.js'
-import {landingReports} from './episodes.js'
-import {cast} from './story.js'
+import {campaign,objective,setup,missionTick,guidance,onDock,onInteract,onEnemyRemoved,onDropCollected,retryCheckpoint} from './operations.js'
+import {cast,CAST_SHIPS} from './story.js'
 import {classes,displaySize,hullRadius,stationSize,stations,replacements,CUBE,DOMINION,BIOSHIP,SPACEDOCK,OBERTH,yard} from './catalog.js'
 import {defaultShipStats,defaultAllocation,normalizeAllocation,shiftPower as shiftPowerAlloc,adjustPower as adjustPowerAlloc,effectivePower,powerFactors} from './combat-stats.js'
 import {systems,makeSave,offer,anomalies,encounters,captain,transmission,rank} from './galaxy.js'
@@ -45,13 +44,19 @@ export class Simulation{
 		save.reputation=Math.max(save.reputation||0,save.xp||0)
 		delete save.xp;delete save.credits
 		if(save.job)save.job.reward=assignmentReward[save.job.type]
+		const act=campaign(save)
 		if(save.ship in replacements)save.ship=replacements[save.ship]
 		save.owned=[...new Set(save.owned.map(id=>replacements[id]??id))]
 		for(const ships of Object.values(save.fleet))for(const t of ships)if(t.type in replacements)t.type=replacements[t.type]
 		if(yard.includes(save.ship)&&!save.owned.includes(save.ship))save.owned.push(save.ship)
-		if(!save.owned.includes(OBERTH))save.owned.push(OBERTH)
-		if(!yard.includes(save.ship))save.ship=OBERTH
-		campaign(save)
+		if(act.flags?.meridian_refit){
+			if(!save.owned.includes(OBERTH))save.owned.push(OBERTH)
+			if(!yard.includes(save.ship))save.ship=OBERTH
+		}else if(act.stage?.startsWith('p_')&&act.stage!=='p_beat5'){
+			if(!save.owned.includes(CAST_SHIPS.HERO_PROLOGUE))save.owned.push(CAST_SHIPS.HERO_PROLOGUE)
+		}
+		this.locks={canThrust:true,canShield:true,canPhaser:true,canTorpedo:true,canRoutePower:true}
+		this.cutscene=null;this.redAlert=false;this.shake=0;this.pulseWave=null;this.bombFreighter=null;this.actTimer=0
 		while(save.rep.length<9)save.rep.push(0)
 		// Old sectors have only a tender and patrol. Keep their damage and allegiance.
 		if(!save.fleetRevision){
@@ -81,6 +86,7 @@ export class Simulation{
 		return eff
 	}
 	toggleShield(){
+		if(this.locks&&!this.locks.canShield)return this.note('Shields offline — standby!')
 		const raise=!this.shields
 		this.scanning=false
 		this.save.lowered=!raise
@@ -99,6 +105,7 @@ export class Simulation{
 		this.adjustPower(sys,1)
 	}
 	adjustPower(sys,delta){
+		if(this.locks&&!this.locks.canRoutePower)return this.note('Power routing locked during reboot!')
 		if(sys==='s'&&delta>0){this.scanning=false;this.save.lowered=false}
 		this.save.powerAlloc=adjustPowerAlloc(this.powerAlloc,sys,delta,this.shipStats.powerBars)
 		this.store()
@@ -175,6 +182,7 @@ export class Simulation{
 		this.system=systems[index]
 		const sys=this.system
 		this.auto=null;this.result='';this.engaged=travel;this.time=0;this.patrolTime=0;this.shots=[];this.beamTime=0
+		this.cutscene=null;this.redAlert=false;this.pulseWave=null;this.bombFreighter=null;this.actTimer=0
 		Object.assign(this.player,point(0,0,heading),{vx:0,vz:0,cool:0,reload:0,disruptorCd:0,lostPower:0,powerDelay:0})
 		const side=index%2?-1:1
 		const scenery={0:[85],3:[90],4:[32,81],6:[35]}[index]||[]
@@ -194,12 +202,14 @@ export class Simulation{
 			if(s.fleet[index])s.fleet[index]=s.fleet[index].filter(t=>!t.raider)
 			this.log('Chin’toka · The transmitter diverted the outer patrol. Venn’s ships still guard the gate.')
 		}
+		const actSt=campaign(s).stage
+		const inPrologue=index===12&&(actSt==='p_beat1'||actSt==='p_beat4a')
 		const local=s.fleet[index]
 		const rare=(index*5+s.turn*7)%11===0
 		const rareShip=sys.faction===5?rareRom[(index+s.turn)%rareRom.length]:rareFed[(index+s.turn)%rareFed.length]
-		this.allies=local?local.filter(t=>!t.hostile):[tendersPool[index],patrol[index],rare?rareShip:escorts[index]].map((type,i)=>localShip(index,i,type))
-		this.enemies=local?local.filter(t=>t.hostile):[]
-		if(this.attacked&&!this.enemies.some(t=>t.raider))this.spawnRaid()
+		this.allies=inPrologue?[]:local?local.filter(t=>!t.hostile):[tendersPool[index],patrol[index],rare?rareShip:escorts[index]].map((type,i)=>localShip(index,i,type))
+		this.enemies=inPrologue?[]:local?local.filter(t=>t.hostile):[]
+		if(!inPrologue&&this.attacked&&!this.enemies.some(t=>t.raider))this.spawnRaid()
 		if(!s.seen.includes(index)){
 			s.seen.push(index)
 			this.drops.push({...point(-19*MAP_SCALE,35*MAP_SCALE),kind:'cargo',name:'Drifting canister'})
@@ -289,6 +299,8 @@ export class Simulation{
 	get interaction(){
 		const t=this.target
 		if(!t)return ''
+		if(t.disabled)return dist(t,this.player)<=22?'Board [E]':'Approach'
+		if(t.kind==='pod'&&t.boardable)return dist(t,this.player)<=28?'Board [E]':'Approach'
 		if(t.kind==='mine')return dist(t,this.player)>28?'Aim':'Fire'
 		if(t.field==='hunt')return dist(t,this.player)<=48?'Pulse':'Track'
 		if(t.field==='strike')return 'Intercept'
@@ -315,6 +327,7 @@ export class Simulation{
 		this.player.vx=this.player.vz=0;this.auto=null
 		this.player.ammo=this.maxAmmo;this.player.reload=0
 		this.complete(0)
+		onDock(this)
 		this.store();return true
 	}
 	stationService(key){
@@ -340,8 +353,6 @@ export class Simulation{
 	get scanKey(){return this.landingOrder?.title||this.save.sector+'-'+this.target.slot}
 	get discovery(){
 		const s=this.save
-		const o=this.landingOrder
-		if(o)return [o.title,o.brief,...landingReports[o.title]]
 		return anomalies[(s.sector*3+this.target.slot*5)%anomalies.length]
 	}
 	away(option){
@@ -360,8 +371,6 @@ export class Simulation{
 			this.award(option?25:40,'Survey · '+t.name);this.log(t.name+' · '+outcome)
 		}
 		if(t.slot===1)this.complete(1)
-		const report=this.result
-		if(advance(this,'away',t.slot))this.result=report+' '+this.result
 		this.store()
 	}
 	get encounter(){
@@ -388,7 +397,7 @@ export class Simulation{
 			this.result='We have matched your helm. Keep within 2.5 km. We will hold if you fall behind. Hail again to rejoin formation.'
 			this.store();return
 		}
-		this.result=t.flagship?(t.hp<t.max*.42?'Call off your guns. I will surrender to a Federation officer.':'Offer me safe passage and I will let the ferries go. Otherwise the gate closes with them inside.'):leverage(s,t)?.[1]||transmission(this,t,topic)
+		this.result=t.flagship?(t.hp<t.max*.42?'Call off your guns. I will surrender to a Federation officer.':'Offer me safe passage and I will let the ferries go. Otherwise the gate closes with them inside.'):transmission(this,t,topic)
 		if(!t.hostile&&topic===0&&s.contacts[s.sector]!=null){
 			this.result+=' '+encounters[s.sector][4+s.contacts[s.sector]]
 		}
@@ -401,7 +410,6 @@ export class Simulation{
 			this.result=this.attacked?'We will engage the nearest raider. Keep their disruptors away from the station.':'Forming up off your starboard quarter.'
 		}else{
 			if(s.reputation<this.truceAt)return
-			if(leverage(s,t))this.log(leverage(s,t)[0]+' · '+t.name+' stood down.')
 			this.remove(t,true)
 			this.rep(t.faction,3)
 			this.result='Channel closed. '+t.name+' has withdrawn.'
@@ -410,7 +418,7 @@ export class Simulation{
 	}
 	get truceAt(){
 		const t=this.target,s=this.save
-		if(t.hp/t.max<.42||leverage(s,t))return 0
+		if(t.hp/t.max<.42)return 0
 		const need=t.operation?Infinity:t.type===DOMINION||t.type===BIOSHIP?650:150
 		return Math.max(0,need-(s.perks.includes(0)?150:0)-2*(s.rep[t.faction]||0))
 	}
@@ -441,6 +449,7 @@ export class Simulation{
 			else if(t.raider)this.award(15,'Raider destroyed')
 			if(t.traitor)this.rep(t.faction,-15)
 		}
+		if(t.operation&&!peace)onEnemyRemoved(this,t)
 		if(t===this.target)this.select(this.enemies[0]||this.drops.at(-1)||this.port||this.bodies[0])
 		if(t.raider&&this.attacked&&!this.enemies.some(b=>b.raider)){
 			delete s.attacks[s.sector]
@@ -452,10 +461,10 @@ export class Simulation{
 		this.store()
 	}
 	damage(t,shieldDmg,source,hullDmg=shieldDmg){
-		if(t.hp<=0)return
+		if(t.hp<=0||t.invulnerable)return
+		if(t.allowDisable&&t.disabled)return
 		if(t.kind==='mine'){
 			t.hp=Math.max(0,t.hp-hullDmg)
-			if(!t.hp)explodeMine(this,t)
 			return
 		}
 		const p=this.player
@@ -478,6 +487,13 @@ export class Simulation{
 		t.lostPower=Math.min(maxBars,(t.lostPower||0)+Math.max(.35,(absorbed+hullHit)*.024))
 		t.powerDelay=4
 		if(t===p)hullHit*=100/this.shipStats.hull
+		if(t.allowDisable&&!t.disabled&&(t.hp-hullHit)/t.max<=t.disableThreshold){
+			t.hp=Math.max(1,t.max*t.disableThreshold)
+			t.shield=0;t.disabled=true;t.grace=2
+			this.note(t.name+' disabled! Fly close and press [E] to board.')
+			return
+		}
+		if(t.grace>0)return
 		t.hp=Math.max(0,t.hp-hullHit)
 		if(!t.hp){
 			if(t===p)this.emit('destroyed')
@@ -486,6 +502,7 @@ export class Simulation{
 	}
 
 	move(dt,input){
+		if(this.locks&&!this.locks.canThrust)return
 		const p=this.player,s=this.save
 		let {turn=0,steer,gas=0,brake}=input
 		if(turn||gas||steer!=null||brake){this.auto=null;this.formation=false}
@@ -517,10 +534,11 @@ export class Simulation{
 	}
 	shoot(dt,input){
 		const p=this.player,t=this.target,s=this.save,stats=this.shipStats,pf=this.powerFactors
+		const canP=!this.locks||this.locks.canPhaser,canT=!this.locks||this.locks.canTorpedo
 		this.beamTime=Math.max(0,this.beamTime-dt)
-		const autoHostile=!!(input.autoFire&&t&&t.hostile&&t.hp>0)
-		const autoDisrupt=autoHostile&&stats.disruptors.on&&dist(p,t)<=stats.disruptors.range*pf.weaponRange&&Math.abs(wrap(direction(p,t)-p.angle))<.35
-		if((input.disruptor||input.fire&&!stats.phasers.on||autoDisrupt)&&stats.disruptors.on&&(p.disruptorCd||0)<=0){
+		const autoHostile=!!(input.autoFire&&t&&t.hostile&&!t.disabled&&t.hp>0)
+		const autoDisrupt=autoHostile&&canP&&stats.disruptors.on&&dist(p,t)<=stats.disruptors.range*pf.weaponRange&&Math.abs(wrap(direction(p,t)-p.angle))<.35
+		if(canP&&(input.disruptor||input.fire&&!stats.phasers.on||autoDisrupt)&&stats.disruptors.on&&(p.disruptorCd||0)<=0){
 			p.disruptorCd=.65
 			const range=stats.disruptors.range*pf.weaponRange
 			const sh=stats.disruptors.shieldDmg*pf.weaponDamage,hu=stats.disruptors.hullDmg*pf.weaponDamage
@@ -529,7 +547,7 @@ export class Simulation{
 			this.emit('launch')
 		}
 		if(t&&(!t.kind||t.kind==='mine')&&t.hp>0){
-			if(input.torp&&stats.torpedoes.on&&p.reload<=0){
+			if(canT&&input.torp&&stats.torpedoes.on&&p.reload<=0){
 				p.reload=.3
 				const torpRange=stats.torpedoes.range*pf.weaponRange
 				if(!p.ammo&&!s.infAmmo)this.note('Resupply torpedoes at a station')
@@ -541,7 +559,7 @@ export class Simulation{
 					this.emit('launch')
 				}
 			}
-			const wantPhaser=input.fire||autoHostile
+			const wantPhaser=canP&&(input.fire||autoHostile)
 			if(wantPhaser&&stats.phasers.on&&p.cool<=0&&p.energy>=10){
 				const baseRange=t.type===CUBE?Math.max(109,stats.phasers.range):stats.phasers.range
 				const phaserRange=baseRange*pf.weaponRange
@@ -634,6 +652,7 @@ export class Simulation{
 			}
 		}
 		for(const t of this.enemies){
+			if(t.disabled||t.retreating||t.behavior==='bomb_run')continue
 			const guard=this.allies.find(a=>a!==this.convoy&&dist(t,a)<55)
 			if(t.operation&&!combat)continue
 			const station=this.port&&t.type!==CUBE&&t.raider&&!this.offline&&dist(t,p)>55
@@ -707,7 +726,7 @@ export class Simulation{
 	tract(dt){
 		const p=this.player,s=this.save
 		for(const d of [...this.drops]){
-			if(d.kind==='beacon'||d.kind==='mine')continue
+			if(d.kind==='beacon'||d.kind==='mine'||d.boardable)continue
 			d.angle+=dt
 			const range=dist(d,p)
 			if(!d.tractor&&range<35)this.emit('tractor')
@@ -716,7 +735,7 @@ export class Simulation{
 			d.x+=(p.x-d.x)*dt*1.8;d.z+=(p.z-d.z)*dt*1.8
 			if(range>4)continue
 			this.drops.splice(this.drops.indexOf(d),1)
-			if(d.operation){recover(this,d);continue}
+			if(d.operation){onDropCollected(this,d);continue}
 			if(d===this.target)this.select(this.enemies[0]||this.port||this.bodies[0])
 			if(d.kind==='pod'){
 				this.award(25,'Survivors aboard');this.complete(3);s.crew=Math.min(12,s.crew+1)
@@ -730,6 +749,10 @@ export class Simulation{
 		if(!p.hp)return
 		if(input.gas||input.turn||input.fire||input.torp||input.disruptor||input.steer!=null||this.auto||this.drops.some(d=>dist(d,p)<35))this.engaged=true
 		if(this.marker?.kind==='beacon'&&!this.shields||this.formation||this.field&&objective(this.save)?.kind==='siege'&&!this.attacked)this.engaged=true
+		if(this.cutscene?.controlsLocked){
+			missionTick(this,dt)
+			return this.ambientTraffic(dt)
+		}
 		if(!this.engaged)return this.ambientTraffic(dt)
 		this.time+=dt
 		this.move(dt,input)

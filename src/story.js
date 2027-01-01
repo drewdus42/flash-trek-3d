@@ -1,46 +1,43 @@
-// Bridge officers, local contacts and procedural dispatches.
+// Cast directory for Flash Trek 3D — Prologue & Act 1 (House Korath Arc)
 export const cast={
-	tvei:{name:"T’Vei",rank:'Commander',role:'Science Officer',vessel:'USS Meridian',faction:0,color:'#87e3ff'},
-	okafor:{name:'Hana Okafor',rank:'Doctor',role:'Chief Medical Officer',vessel:'USS Meridian',faction:0,color:'#7ef5c5'},
-	keel:{name:'Tomas Keel',rank:'Lieutenant',role:'Chief Engineer',vessel:'USS Meridian',faction:0,color:'#ffd480'},
-	shah:{name:'Mira Shah',rank:'Lieutenant',role:'Tactical Officer',vessel:'USS Meridian',faction:0,color:'#ff9f87'},
-	neris:{name:'Neris Thal',rank:'Colonel',role:'Station Operations',vessel:'Deep Space 9',faction:1,color:'#ffb86c'},
-	solace:{name:'Rin Vos',rank:'Captain',role:'Medical Relief',vessel:'USS Solace',faction:0,color:'#7be3ff'},
-	dax:{name:'Jalen Roe',rank:'Ambassador',role:'Symbiosis Commission',vessel:'Mak’ala Station',faction:0,color:'#93d8ff'},
-	tarel:{name:"Tarel zh’Vel",rank:'Captain',role:'Imperial Guard',vessel:'IGV Kumari',faction:0,color:'#69c9ff'},
-	sella:{name:'Sella Mir',rank:'Subcommander',role:'Senate Liaison',vessel:'IRW Khazara',faction:5,color:'#63f2a8'},
-	korath:{name:'Korath',rank:'General',role:'House of Klothos',vessel:'IKS Klothos',faction:4,color:'#ff6e63'},
-	orin:{name:'Orin Vale',rank:'DaiMon',role:'Trade Magistrate',vessel:'Exchange 39',faction:3,color:'#c9ff88'},
-	vetar:{name:'Vetar',rank:'Gul',role:'Border Command',vessel:'CDS Vetar',faction:2,color:'#e0a96d'},
-	mira:{name:'Mira Tor',rank:'Captain',role:'Civilian Convoy',vessel:'Kestrel',faction:1,color:'#ffcc74'},
-	hollis:{name:'Vance Hollis',rank:'Admiral',role:'Fleet Operations',vessel:'Earth Spacedock',faction:0,color:'#8ae7ff'},
-	garrison:{name:'Ramat',rank:'First',role:'Patrol',vessel:'Dominion Vanguard',faction:7,color:'#c57bff'},
-	borg:{name:'Unimatrix 074',rank:'Collective',role:'Subspace Carrier',vessel:'Borg Cube',faction:6,color:'#58ff76'},
-	dominion:{name:'First Omet',rank:'First',role:'Alpha Garrison',vessel:'Dominion Dreadnought',faction:7,color:'#c57bff'}
+	vance:{name:'Vance',rank:'Captain',role:'Commanding Officer',vessel:'USS Meridian',faction:0,color:'#7ce0ff',init:'CV'},
+	korag:{name:'Korag',rank:'Captain',role:'Commanding Officer',vessel:'IKS Vorn',faction:4,color:'#ff7a66',init:'KK'},
+	chen:{name:'Chen',rank:'Lieutenant',role:'Operations Officer',vessel:'USS Meridian',faction:0,color:'#8ce8ff',init:'LC'},
+	maris:{name:'Maris',rank:'Lt. Cmdr.',role:'Chief Engineer',vessel:'USS Meridian',faction:0,color:'#ffd07a',init:'MM'},
+	kvarn:{name:"K’Varn",rank:'Lord General',role:'House Korath',vessel:'IKS Bloodfang',faction:4,color:'#ff4d42',init:'KV'},
+	halstead:{name:'Halstead',rank:'Admiral',role:'Fleet Operations',vessel:'Earth Spacedock',faction:0,color:'#87e3ff',init:'AH'},
+	ktesh:{name:"K’Tesh",rank:'Cadet',role:'Klingon Liaison',vessel:'Comms',faction:4,color:'#ff9f6e',init:'KT'},
+	rakan:{name:'SS Rakan',rank:'Freighter',role:'Distress Call',vessel:'Bajoran Transport',faction:1,color:'#ffb86c',init:'SR'},
+	vell:{name:'Vell',rank:'Dockmaster',role:'Port Authority',vessel:'Bajoran Border Hub',faction:1,color:'#f2b36d',init:'DV'},
+	shran:{name:"Tarel zh’Vel",rank:'Captain',role:'Imperial Guard',vessel:'IGV Shran’s Pride',faction:0,color:'#69c9ff',init:'TV'},
+	grak:{name:'Grak',rank:'Commander',role:'House Korath Cell',vessel:'IKS Iron Maw',faction:4,color:'#ff5c52',init:'CG'},
+	breen:{name:'Sensor Alert',rank:'Warning',role:'Tactical',vessel:'Unknown Harmonics',faction:7,color:'#5ef2ff',init:'!!'}
 }
 
-export const contractTemplates=[
-	[
-		['Medical run · Vaccine airlift','Deliver fever vaccines to {port} before quarantine seals.'],
-		['Medical run · Conduit relief','Rush spare plasma regulators to {port} medical crews.'],
-		['Medical run · Diplomatic courier','Carry sealed Starfleet medical dispatches to {port}.'],
-		['Medical run · Symbiont stasis','Transport cryogenic stasis vials safely to {port}.']
-	],
-	[
-		['Subspace Cartography','Map chroniton ripples from {sat} with an away team.'],
-		['Ionosphere Decay Scan','Inspect upper-atmosphere sensor drift above {sat}.'],
-		['Archaeology Verification','Authenticate an orbital beacon signal on {sat}.'],
-		['Bio-Signature Sweep','Check {sat} for dormant pre-warp relay hardware.']
-	],
-	[
-		['Blockade Relief Patrol','Break the raider siege threatening {sys}.'],
-		['Starbase Defense Order','Clear hostile interceptors from {sys} approach lanes.'],
-		['Sector Interdiction','Neutralize commerce raiders preying on {sys}.']
-	],
-	[
-		['Distress Beacon Rescue','Recover survivors drifting in an escape pod near {sys}.'],
-		['Runabout Black-Box Recovery','Tractor the ejected pod from a downed scout in {sys}.'],
-		['Lost Colony Shuttle','Bring the stranded crew pod aboard at {sys}.']
-	]
-]
+// Sector name overrides for Act 1 narrative clarity on the existing 14-system chart.
+export const missionSectorNames={
+	0:'Bajoran Border Hub',
+	3:'Vega Rim',
+	4:'Sol · Earth Spacedock',
+	6:'Andorian Frontier Outpost',
+	9:'Neutral Trade Corridor',
+	12:'Raskor Nebula'
+}
 
+// Ship Casting Sheet mapped to exact active IDs in catalog.js.
+export const CAST_SHIPS={
+	HERO_PROLOGUE:8,    // Akira class (USS Meridian)
+	ALLY_VORN:11,       // Klingon D5 cruiser (IKS Vorn)
+	BOSS_BLOODFANG:57,  // Negh'Var class (IKS Bloodfang)
+	RAIDER_BOP:5,       // Bird of Prey (classic)
+	RAIDER_BOP_ENT:6,   // Bird of Prey (Enterprise)
+	STARTER:28,         // Oberth class
+	ARKONIAN:62,        // Arkonian military vessel
+	BAJORAN_FREIGHT:14, // Bajoran freighter (SS Rakan)
+	RAIDER_CUTOUT:52,   // Kazon raider (fallback for Bajoran raider)
+	D5_TANKER:42,       // Klingon D5 tanker
+	KLINGON_FREIGHT:43, // Klingon freighter (rigged bomb carrier)
+	ANDORIAN:10,        // Kumari (IGV Shran's Pride)
+	BOSS_GRAK:11,       // D5 cruiser (IKS Iron Maw)
+	VULCAN:13           // D'Kyr
+}
