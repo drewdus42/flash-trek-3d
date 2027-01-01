@@ -15,6 +15,7 @@ const $=s=>document.querySelector(s)
 let activeSlot=getActiveSlot(),loadedSlot=activeSlot
 let save=readSlot(activeSlot)||newRun()
 function persist(){
+	if(loadedSlot<0||loadedSlot!==activeSlot)return
 	if(!writeSlot(activeSlot,save))game.storageError=true
 }
 let notice,commTimer
@@ -164,7 +165,7 @@ function action(key){
 	if(menu==='lost'&&key!=='retry')return
 	if(menu==='title'&&key==='pause')return
 	if(key==='title'){
-		if(menu!=='title'&&menu!=='credits'&&game.player.hp>0&&readSlot(activeSlot))game.store()
+		if(menu!=='title'&&menu!=='credits'&&loadedSlot===activeSlot&&loadedSlot>=0&&game.player.hp>0&&readSlot(activeSlot))game.store()
 		fromTitle=true
 		return panel('title')
 	}
@@ -187,12 +188,11 @@ function action(key){
 		return activateSlot(id,false)
 	}
 	if(key.startsWith('saveslot-')){
-		game.store()
 		save=JSON.parse(JSON.stringify(save))
 		game.save=save
 		activeSlot=id
 		loadedSlot=id
-		persist()
+		game.store()
 		panel('slots')
 		notify('Saved to Slot '+(id+1))
 		return
@@ -202,6 +202,7 @@ function action(key){
 			confirmNew=id;confirmDelete=null;slotsFull=false
 			return panel(menu||'title',true)
 		}
+		confirmNew=null;confirmDelete=null;slotsFull=false
 		return activateSlot(id,true)
 	}
 	if(key.startsWith('delslot-')){
@@ -210,10 +211,21 @@ function action(key){
 			confirmDelete=id;confirmNew=null;slotsFull=false
 			return panel(menu||'title',true)
 		}
+		const wasLoaded=loadedSlot===id
 		deleteSlot(id)
-		if(loadedSlot===id)loadedSlot=-1
+		confirmDelete=null;confirmNew=null;slotsFull=false
+		if(wasLoaded){
+			loadedSlot=-1
+			activeSlot=getActiveSlot()
+			fromTitle=true
+			panel('title')
+			notify('Deleted Slot '+(id+1))
+			return
+		}
 		if(activeSlot===id)activeSlot=getActiveSlot()
-		return panel(menu||'title')
+		panel(menu||'title')
+		notify('Deleted Slot '+(id+1))
+		return
 	}
 	if(key==='slots')return panel('slots')
 	if(key==='credits'){
@@ -360,6 +372,7 @@ function action(key){
 	}
 	if(key==='disruptor'){tapDisruptor=true;return}
 	if(key.startsWith('power-')){
+		if(performance.now()<skipPowerClick)return
 		game.shiftPower(key.slice(6))
 		return
 	}
@@ -501,43 +514,34 @@ function bind(){
 		renderPowerWheel()
 	})
 	window.addEventListener('mouseup',e=>{if(e.button===1)closeWheel()})
-	let touchWheel=null
+	let powerDrag=null,skipPowerClick=0
 	const powerEl=$('#power')
 	powerEl?.addEventListener('pointerdown',e=>{
 		if(e.pointerType!=='touch'||menu||warp||transferring||!game)return
-		touchWheel={id:e.pointerId,sx:e.clientX,sy:e.clientY,open:false}
+		const btn=e.target.closest('[data-action^="power-"]')
+		if(!btn)return
+		const sys=btn.dataset.action.slice(6)
+		powerDrag={id:e.pointerId,sys,lastY:e.clientY,moved:false,btn}
+		btn.setPointerCapture?.(e.pointerId)
+		btn.classList.add('dragging')
 	})
 	window.addEventListener('pointermove',e=>{
-		if(!touchWheel||e.pointerId!==touchWheel.id)return
-		const dx=e.clientX-touchWheel.sx,dy=e.clientY-touchWheel.sy,d=Math.hypot(dx,dy)
-		if(!touchWheel.open){
-			if(d<18)return
-			touchWheel.open=true
-			const x=clamp(touchWheel.sx,112,Math.max(112,innerWidth-112))
-			const y=clamp(touchWheel.sy-70,112,Math.max(112,innerHeight-112))
-			wheel={x,y,dir:null,step:0}
-			const el=$('#powerWheel')
-			el.style.left=x+'px';el.style.top=y+'px';el.hidden=false
-			renderPowerWheel()
+		if(!powerDrag||e.pointerId!==powerDrag.id||!game)return
+		const dy=powerDrag.lastY-e.clientY
+		if(Math.abs(dy)>=22){
+			const steps=Math.trunc(dy/22)
+			powerDrag.lastY-=steps*22
+			powerDrag.moved=true
+			for(let i=0;i<Math.abs(steps);i++)game.adjustPower(powerDrag.sys,steps>0?1:-1)
 		}
-		if(!wheel)return
-		const wdx=e.clientX-wheel.x,wdy=e.clientY-wheel.y,wd=Math.hypot(wdx,wdy)
-		if(wd<18){wheel.dir=null;wheel.step=0;renderPowerWheel();return}
-		const a=Math.atan2(wdy,wdx)
-		const dir=a>=-5*Math.PI/6&&a<-Math.PI/6?'s':a>=-Math.PI/6&&a<Math.PI/2?'w':'e'
-		const step=wd>=72?2:wd>=26?1:0
-		if(dir!==wheel.dir){
-			wheel.dir=dir;wheel.step=step
-			if(step>=1)game.shiftPower(dir)
-		}else if(step>wheel.step){
-			wheel.step=step
-			game.shiftPower(dir)
-		}
-		renderPowerWheel()
 	})
 	for(const ev of ['pointerup','pointercancel']){
 		window.addEventListener(ev,e=>{
-			if(touchWheel&&e.pointerId===touchWheel.id){touchWheel=null;closeWheel()}
+			if(powerDrag&&e.pointerId===powerDrag.id){
+				powerDrag.btn.classList.remove('dragging')
+				if(powerDrag.moved)skipPowerClick=performance.now()+350
+				powerDrag=null
+			}
 		})
 	}
 	document.addEventListener('contextmenu',e=>e.preventDefault())

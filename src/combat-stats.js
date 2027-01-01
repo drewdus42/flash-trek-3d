@@ -165,12 +165,27 @@ export function normalizeAllocation(alloc,total){
 
 // Shift +1 bar into target system ('s'|'w'|'e') by taking 1 bar from the highest other system.
 export function shiftPower(alloc,target,total){
+	return adjustPower(alloc,target,1,total)
+}
+// Adjust target system by +1 (steal from highest other) or -1 (give to lowest other).
+export function adjustPower(alloc,target,delta,total){
 	const cur=normalizeAllocation(alloc,total)
-	if(cur[target]>=POWER_SLOTS)return cur
-	const others=['s','w','e'].filter(k=>k!==target&&cur[k]>0).sort((a,b)=>cur[b]-cur[a])
-	if(!others.length)return cur
-	cur[target]++
-	cur[others[0]]--
+	if(delta>0){
+		if(cur[target]>=POWER_SLOTS)return cur
+		const others=['s','w','e'].filter(k=>k!==target&&cur[k]>0).sort((a,b)=>cur[b]-cur[a])
+		if(!others.length)return cur
+		cur[target]++
+		cur[others[0]]--
+		return cur
+	}
+	if(delta<0){
+		if(cur[target]<=0)return cur
+		const others=['s','w','e'].filter(k=>k!==target&&cur[k]<POWER_SLOTS).sort((a,b)=>cur[a]-cur[b])
+		if(!others.length)return cur
+		cur[target]--
+		cur[others[0]]++
+		return cur
+	}
 	return cur
 }
 

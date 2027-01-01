@@ -322,13 +322,13 @@ header{gap:6px}header small{letter-spacing:1px}
 .touch #cycle{top:3px;right:5px;width:47px}
 .touch #targeting button{font-size:10px;letter-spacing:.15px;padding:6px}
 .touch #status{display:contents}
-.touch #status>button{position:absolute;bottom:var(--b);height:var(--unit);width:var(--unit);border-radius:50%;overflow:hidden}
-.touch #status>#laser{right:var(--r)}
-.touch #status>#missile{right:calc(var(--r) + var(--unit) + 10px)}
-.touch #status>#disruptor{right:calc(var(--r) + var(--unit)*2 + 20px)}
+.touch #status>button{position:absolute;right:var(--r);height:var(--unit);width:var(--unit);border-radius:50%;overflow:hidden}
+.touch #status>#laser{bottom:var(--b)}
+.touch #status>#missile{bottom:calc(var(--b) + var(--unit) + 8px)}
+.touch #status>#disruptor{bottom:calc(var(--b) + var(--unit)*2 + 16px)}
 .touch #ammo{right:12%;bottom:15%}
 .touch #status>button i{bottom:6px;left:0;height:3px}
-.touch #systems{right:var(--r);bottom:calc(var(--b) + var(--unit) + 8px)}
+.touch #systems{right:calc(var(--r) + var(--unit) + 8px);bottom:var(--b)}
 .touch #systems button{width:calc(var(--unit) + 2px);flex-direction:column;gap:2px;font-size:9px}
 .touch #systems svg{height:16px;width:16px}
 .touch #defense[aria-pressed=true]{background:#0d3e52dd;border-color:#6ddfff}
@@ -338,7 +338,7 @@ header{gap:6px}header small{letter-spacing:1px}
 .touch .gauge{font-size:9px;gap:2px 6px}
 .touch #power{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--b) + 58px);display:grid!important;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px 5px;min-width:clamp(168px,28vw,232px);background:linear-gradient(120deg,#0c2132e8,#040b14f2);border:1px solid var(--line);z-index:6}
 .touch #power button{position:static;width:auto;height:auto;min-height:32px;min-width:0;border-radius:3px;padding:3px 5px;flex-direction:column;gap:3px;font-size:9px;letter-spacing:1px;border:1px solid #6abae035;background:#0a1c2ccc}
-.touch #power button:active{background:#1a4b68;border-color:var(--yellow)}
+.touch #power button:active,.touch #power button.dragging{background:#1a4b68;border-color:var(--yellow)}
 .touch #power em{width:8px;height:5px}
 .touch #dock:not([hidden]){left:50%;bottom:calc(var(--b) + 104px);padding:8px 17px}
 .touch #notice{max-width:44vw;white-space:normal;text-align:center;font-size:11px;top:calc(var(--t) + 52px);padding:6px 10px}

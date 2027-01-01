@@ -247,8 +247,10 @@ function slotRows(mode,state){
 				btns=b('saveslot-'+s.slot,'Save here',true)+b('newslot-'+s.slot,'New Game')
 			}else{
 				const delLabel=state.confirmDelete===s.slot?'Confirm delete':'Delete'
+				const newLabel=state.confirmNew===s.slot?'Overwrite?':'New'
 				btns=b('saveslot-'+s.slot,s.slot===active?'Save':'Overwrite',s.slot===active)+
 					b('loadslot-'+s.slot,'Load')+
+					b('newslot-'+s.slot,newLabel)+
 					b('delslot-'+s.slot,delLabel)
 			}
 		}
@@ -306,7 +308,7 @@ export function panels(name,game,dest,state={}){
 		(mobile()?
 			row('Steer and thrust','Drag anywhere on left')+
 			row('Lock target','Tap ship, Next or Contacts')+row('Zoom','Pinch open space')+
-			row('Fire','Hold phasers or torpedoes')+row('Power','Tap SHD / WPN / ENG or drag')+
+			row('Fire','Hold phasers or torpedoes')+row('Power','Drag up / down on SHD, WPN, ENG')+
 			row('Interact','Use the right target panel')+row('Navigate','Tap radar or map, then select a system')+
 			para('Tap Shield to toggle protection. Enable Auto-Fire in Settings to automatically fire on locked hostiles.'):
 			row('Thrust · Reverse · Turn','W / S · A / D')+row('Brake · Zoom','X · Wheel')+

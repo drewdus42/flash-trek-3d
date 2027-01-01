@@ -4,7 +4,7 @@ import {campaign,objective,setup,advance,missionTick,guidance,recover,leverage,e
 import {landingReports} from './episodes.js'
 import {cast} from './story.js'
 import {classes,displaySize,hullRadius,stationSize,stations,replacements,CUBE,DOMINION,BIOSHIP,SPACEDOCK,OBERTH,yard} from './catalog.js'
-import {defaultShipStats,defaultAllocation,normalizeAllocation,shiftPower as shiftPowerAlloc,effectivePower,powerFactors} from './combat-stats.js'
+import {defaultShipStats,defaultAllocation,normalizeAllocation,shiftPower as shiftPowerAlloc,adjustPower as adjustPowerAlloc,effectivePower,powerFactors} from './combat-stats.js'
 import {systems,makeSave,offer,anomalies,encounters,captain,transmission,rank} from './galaxy.js'
 export {systems,makeSave as newRun}
 export const MAP_SCALE=2.5,MAP_RADIUS=255*MAP_SCALE,ARRIVAL_EDGE=MAP_RADIUS-60
@@ -96,8 +96,11 @@ export class Simulation{
 	}
 	get powerFactors(){return powerFactors(this.effectivePower)}
 	shiftPower(sys){
-		if(sys==='s'){this.scanning=false;this.save.lowered=false}
-		this.save.powerAlloc=shiftPowerAlloc(this.powerAlloc,sys,this.shipStats.powerBars)
+		this.adjustPower(sys,1)
+	}
+	adjustPower(sys,delta){
+		if(sys==='s'&&delta>0){this.scanning=false;this.save.lowered=false}
+		this.save.powerAlloc=adjustPowerAlloc(this.powerAlloc,sys,delta,this.shipStats.powerBars)
 		this.store()
 	}
 	get capacity(){return 12+this.save.drive*3+(this.save.voyage.flags.fares===0?2:0)+(this.save.voyage.flags.grain===1?2:0)}
